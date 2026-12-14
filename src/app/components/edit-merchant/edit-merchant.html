@@ -38,11 +38,18 @@
             </select>
           </div>
           <div class="col-md-4">
-            <label class="form-label">{{ 'Status' | translate }}</label>
-            <select formControlName="is_active" class="form-select styled-input">
-              <option value="1">{{ 'Active' | translate }}</option>
-              <option value="0">{{ 'Inactive' | translate }}</option>
+            <label class="form-label">{{ 'حالة الطلب' }}</label>
+            <select formControlName="status" class="form-select styled-input">
+              <option value="pending">{{ 'قيد المراجعة' }}</option>
+              <option value="approved">{{ 'مقبول' }}</option>
+              <option value="rejected">{{ 'مرفوض' }}</option>
             </select>
+          </div>
+          <div class="col-md-4 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="isVerified" formControlName="is_verified" />
+              <label class="form-check-label" for="isVerified">{{ 'موثّق' }}</label>
+            </div>
           </div>
         </div>
       </div>
@@ -109,6 +116,18 @@
             <p class="small text-muted">{{ 'Current Commercial Register' | translate }}</p>
           </div>
 
+          <div class="col-12" *ngIf="categoriesList.length">
+            <label class="form-label mb-3">{{ 'تصنيفات المتجر' }}</label>
+            <div class="d-flex flex-wrap gap-2">
+              <div class="interest-tag" *ngFor="let category of categoriesList"
+                   [class.active]="merchantForm.value.merchant_category_ids?.includes(category.id)"
+                   (click)="toggleCategory(category.id)">
+                <i class="bi" [class.bi-check2]="merchantForm.value.merchant_category_ids?.includes(category.id)"
+                   [class.bi-plus]="!merchantForm.value.merchant_category_ids?.includes(category.id)"></i>
+                {{ category.name }}
+              </div>
+            </div>
+          </div>
           <div class="col-12">
             <label class="form-label mb-3">{{ 'Interests' | translate }}</label>
             <div class="d-flex flex-wrap gap-2">

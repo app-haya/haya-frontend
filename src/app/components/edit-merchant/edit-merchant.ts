@@ -27,6 +27,8 @@ export class EditMerchant implements OnInit {
   countries: any[] = [];
   cities: any[] = [];
   interestsList: any[] = [];
+  categoriesList: any[] = [];
+  private pendingCityId: any = null;
   loading = false;
   oldStoreLogo: string | null = null;
   oldCommercialRegister: string | null = null;
@@ -53,6 +55,7 @@ export class EditMerchant implements OnInit {
     this.initForm();
     this.loadCountries();
     this.loadInterests();
+    this.loadCategories();
     this.loadMerchantData();
   }
 
@@ -74,9 +77,12 @@ export class EditMerchant implements OnInit {
       is_active: ['1'],
       account_type: ['merchant'],
       interests: [[]],
+      merchant_category_ids: [[]],
       Store_logo: [null],
       commercial_register: [null],
-      status: [1],
+      // Approval status, as the API stores it.
+      status: ['pending'],
+      is_verified: [false],
     });
   }
 
@@ -92,7 +98,14 @@ export class EditMerchant implements OnInit {
     this.cities = [];
     if (countryId) {
       this.usersService.getCities(countryId, 'en').subscribe({
-        next: (res) => (this.cities = res.data || []),
+        next: (res) => {
+          this.cities = res.data || [];
+          // The merchant's city can only be selected once its options exist.
+          if (this.pendingCityId) {
+            this.merchantForm.get('city_id')?.setValue(String(this.pendingCityId), { emitEvent: false });
+            this.pendingCityId = null;
+          }
+        },
         error: () => this.notification.error('Failed to load cities'),
       });
     }
@@ -122,22 +135,55 @@ export class EditMerchant implements OnInit {
         this.oldCommercialRegister = merchant.commercial_register_url || merchant.commercial_register || null;
 
         if (merchant.country_id) {
+          this.pendingCityId = merchant.city_id ?? null;
           this.onCountryChange({ target: { value: merchant.country_id } });
         }
-        
+
+        // Everything the merchant gave in the app, so nothing is retyped.
+        const ymd = (v: any) => (v ? String(v).substring(0, 10) : '');
         this.merchantForm.patchValue({
-          ...merchant,
+          name: merchant.name ?? '',
+          owner_name: merchant.owner_name ?? '',
+          id_num: merchant.id_num ?? '',
+          email: merchant.email ?? '',
+          activity: merchant.activity ?? '',
+          phone: merchant.phone ?? '',
+          country_id: merchant.country_id ? String(merchant.country_id) : '',
+          city_id: merchant.city_id ? String(merchant.city_id) : '',
+          birth_date: merchant.birth_date_ymd ?? ymd(merchant.birth_date),
+          expiration_date: merchant.expiration_date_ymd ?? ymd(merchant.expiration_date),
           interests: merchant.interests?.map((i: any) => i.id) || [],
+          merchant_category_ids: merchant.merchant_category_ids || merchant.merchant_categories?.map((c: any) => c.id) || [],
           account_type: merchant.type || merchant.account_type || 'merchant',
-          status: merchant.status ?? 1,
-          is_active: merchant.status?.toString() || '1'
+          status: ['pending', 'approved', 'rejected'].includes(merchant.status) ? merchant.status : 'pending',
+          is_verified: String(merchant.is_verified) === '1' || merchant.is_verified === true,
         });
+        this.merchantForm.markAsPristine();
       },
       error: () => {
         this.loading = false;
         this.notification.error('Failed to load merchant data');
       },
     });
+  }
+
+  loadCategories() {
+    this.merchantService.getCategories('ar').subscribe({
+      next: (res) => (this.categoriesList = res?.data || []),
+      error: () => (this.categoriesList = []),
+    });
+  }
+
+  toggleCategory(categoryId: number) {
+    const selected = [...(this.merchantForm.value.merchant_category_ids || [])];
+    const index = selected.indexOf(categoryId);
+    if (index >= 0) {
+      selected.splice(index, 1);
+    } else {
+      selected.push(categoryId);
+    }
+    this.merchantForm.patchValue({ merchant_category_ids: selected });
+    this.merchantForm.get('merchant_category_ids')?.markAsDirty();
   }
 
   toggleInterest(interestId: number) {
@@ -149,6 +195,7 @@ export class EditMerchant implements OnInit {
       selected.push(interestId);
     }
     this.merchantForm.patchValue({ interests: selected });
+    this.merchantForm.get('interests')?.markAsDirty();
   }
 
   formatImageUrl(url: string | null | undefined): string {
@@ -186,31 +233,50 @@ export class EditMerchant implements OnInit {
   onSubmit() {
     if (this.loading) return;
 
-    if (!this.merchantForm.value.name || !this.merchantForm.value.name.toString().trim()) {
+    const controls = this.merchantForm.controls;
+    if (controls['name'].dirty && !String(controls['name'].value || '').trim()) {
       this.notification.error('Merchant name is required');
       return;
     }
 
-    const formValue = { ...this.merchantForm.value };
-    formValue.id = this.merchantId;
-    if (formValue.gender !== null && formValue.gender !== undefined) formValue.gender = +formValue.gender;
-    if (formValue.is_active !== null && formValue.is_active !== undefined) formValue.is_active = +formValue.is_active;
-    if (formValue.status !== null && formValue.status !== undefined) formValue.status = +formValue.status;
-
+    // Only what the admin changed is sent; the API keeps everything else.
+    const sendable = ['name', 'owner_name', 'id_num', 'expiration_date', 'email', 'activity', 'phone',
+      'country_id', 'city_id', 'status', 'is_verified', 'interests', 'merchant_category_ids'];
     const formData = new FormData();
-    Object.entries(formValue).forEach(([key, value]) => {
+    formData.append('id', String(this.merchantId));
+
+    let changed = 0;
+    for (const key of sendable) {
+      const control = controls[key];
+      if (!control || !control.dirty) continue;
+      const value = control.value;
       if (key === 'interests') {
-        formData.append(key, JSON.stringify(value || []));
-      } else if (value !== null && value !== undefined && key !== 'Store_logo' && key !== 'commercial_register') {
-        formData.append(key, value as any);
+        formData.append('interests', JSON.stringify(value || []));
+      } else if (key === 'merchant_category_ids') {
+        (value || []).forEach((id: any) => formData.append('merchant_category_ids[]', String(id)));
+        if (!(value || []).length) continue;
+      } else if (key === 'is_verified') {
+        formData.append('is_verified', value ? '1' : '0');
+      } else if (value !== null && value !== undefined && String(value).trim() !== '') {
+        formData.append(key, String(value).trim());
+      } else {
+        continue;
       }
-    });
+      changed++;
+    }
 
     if (this.storeLogo) {
       formData.append('Store_logo', this.storeLogo);
+      changed++;
     }
     if (this.commercialRegister) {
       formData.append('commercial_register', this.commercialRegister);
+      changed++;
+    }
+
+    if (!changed) {
+      this.notification.success('No changes to save');
+      return;
     }
 
     this.loading = true;

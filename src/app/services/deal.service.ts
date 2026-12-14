@@ -78,7 +78,7 @@ export class DealService {
       { headers },
     );
   }
-  getAllDealOrders(page: number = 1, status: string = '', search: string = '', month?: number | string, year?: number | string, perPage: number = 20): Observable<any> {
+  getAllDealOrders(page: number = 1, status: string = '', search: string = '', month?: number | string, year?: number | string, perPage: number = 20, paymentStatus: string = ''): Observable<any> {
     const headers = this.getHeaders();
     let url = `${this.apiUrl}admin/deals/orders?page=${page}&per_page=${perPage}`;
     if (status) {
@@ -92,6 +92,9 @@ export class DealService {
     }
     if (year) {
       url += `&year=${encodeURIComponent(year)}`;
+    }
+    if (paymentStatus) {
+      url += `&payment_status=${encodeURIComponent(paymentStatus)}`;
     }
     return this.http.get(url, { headers });
   }

@@ -134,6 +134,27 @@
         <span class="ms-val val-green">{{ getTotalSellerNet() | number:'1.2-2' }} <small>SAR</small></span>
       </div>
     </div>
+    <div class="ms-card ms-card-sales">
+      <div class="ms-icon"><i class="bi bi-credit-card-fill"></i></div>
+      <div class="ms-body">
+        <span class="ms-label">{{ 'المستلم أونلاين' }}</span>
+        <span class="ms-val">{{ getTotalPaidOnline() | number:'1.2-2' }} <small>SAR</small></span>
+      </div>
+    </div>
+    <div class="ms-card ms-card-tax">
+      <div class="ms-icon"><i class="bi bi-hourglass-split"></i></div>
+      <div class="ms-body">
+        <span class="ms-label">{{ 'الباقي عند التسليم' }} ({{ getDepositOrdersCount() }} {{ 'دفعة مقدمة' }})</span>
+        <span class="ms-val">{{ getTotalRemaining() | number:'1.2-2' }} <small>SAR</small></span>
+      </div>
+    </div>
+    <div class="ms-card ms-card-net" *ngIf="getTotalPaidOnDelivery() > 0">
+      <div class="ms-icon"><i class="bi bi-truck"></i></div>
+      <div class="ms-body">
+        <span class="ms-label">{{ 'المستلم عند التسليم' }}</span>
+        <span class="ms-val val-green">{{ getTotalPaidOnDelivery() | number:'1.2-2' }} <small>SAR</small></span>
+      </div>
+    </div>
   </div>
 
   <!-- Search & Filter Control Row -->
@@ -183,6 +204,26 @@
             <option value="cancelled">{{ 'Cancelled' | translate }}</option>
           </select>
         </div>
+
+        <!-- Payment Filter: deposit vs fully paid -->
+        <div class="filter-wrap">
+          <select
+            class="form-select search-input"
+            style="padding: 9px 14px !important; min-width: 170px; background-color: var(--card-bg, #fff); color: var(--text-color, #1a1a2e);"
+            [(ngModel)]="paymentStatusFilter"
+            (change)="onPaymentStatusFilterChange()"
+            title="تصفية حسب حالة الدفع"
+          >
+            <option value="">{{ 'كل حالات الدفع' }}</option>
+            <option value="partial">{{ 'دفعة مقدمة (الباقي عند التسليم)' }}</option>
+            <option value="paid">{{ 'مدفوع كامل' }}</option>
+          </select>
+        </div>
+
+        <button type="button" class="btn-action-excel" (click)="refresh()" title="تحديث الطلبات">
+          <i class="bi bi-arrow-clockwise"></i>
+          <span>{{ 'تحديث' }}</span>
+        </button>
       </div>
     </div>
   </div>
@@ -252,6 +293,18 @@
                 <span class="amount-value" style="font-weight: 800; font-size: 0.95rem;">
                   {{ order.total_price | number:'1.2-2' }} <small style="font-size: 0.75rem;">SAR</small>
                 </span>
+                <div class="order-breakdown-tags" *ngIf="isDeposit(order) || getPaidOnDelivery(order) > 0">
+                  <span class="ob-tag ob-net" [title]="'المدفوع أونلاين عبر بوابة الدفع'">
+                    مدفوع أونلاين: {{ getPaidOnline(order) | number:'1.2-2' }}
+                  </span>
+                  <span class="ob-tag ob-tax" *ngIf="isDeposit(order)" [title]="'الباقي يُدفع عند التسليم'">
+                    الباقي عند التسليم: {{ getRemaining(order) | number:'1.2-2' }}
+                  </span>
+                  <span class="ob-tag ob-exempt" *ngIf="getPaidOnDelivery(order) > 0" [title]="'استُلم الباقي عند التسليم'">
+                    استُلم عند التسليم: {{ getPaidOnDelivery(order) | number:'1.2-2' }}
+                    <ng-container *ngIf="order.delivery_payment_confirmed_at">({{ order.delivery_payment_confirmed_at | date:'yyyy-MM-dd' }})</ng-container>
+                  </span>
+                </div>
                 <div class="order-breakdown-tags">
                   <span class="ob-tag ob-haya" [title]="'عمولة تطبيق هيا 2.5%'">
                     هيا (2.5%): {{ getOrderCommissionAmount(order) | number:'1.2-2' }}
@@ -271,8 +324,8 @@
 
             <!-- Payment Status -->
             <td>
-              <span class="status-badge" [ngClass]="order.payment_status === 'paid' ? 'badge-approved' : 'badge-rejected'">
-                {{ (order.payment_status === 'paid' ? 'Paid' : 'Unpaid') | translate }}
+              <span class="status-badge" [ngClass]="getPaymentBadgeClass(order)">
+                {{ getPaymentLabel(order) }}
               </span>
             </td>
 

@@ -28,6 +28,10 @@ export class DealOrders implements OnInit {
   total = 0;
   perPage = 20;
   orderStatusFilter = '';
+  // partial = deposit paid online, the rest due on delivery
+  paymentStatusFilter = '';
+  // Server totals for every order matching the filters (not just this page)
+  summary: any = null;
   selectedSellerId = '';
 
   // Monthly & Yearly Filter
@@ -83,7 +87,8 @@ export class DealOrders implements OnInit {
       this.searchTerm,
       this.selectedMonth > 0 ? this.selectedMonth : undefined,
       this.selectedYear,
-      fetchPerPage
+      fetchPerPage,
+      this.paymentStatusFilter
     ).subscribe({
       next: (res: any) => {
         let loadedOrders: any[] = [];
@@ -100,6 +105,7 @@ export class DealOrders implements OnInit {
         }
 
         this.orders = loadedOrders;
+        this.summary = res.summary ?? null;
         this.applyMonthFilter();
         this.loading = false;
       },
@@ -178,6 +184,76 @@ export class DealOrders implements OnInit {
   onOrderStatusFilterChange(): void {
     this.currentPage = 1;
     this.loadOrders(1);
+  }
+
+  onPaymentStatusFilterChange(): void {
+    this.currentPage = 1;
+    this.loadOrders(1);
+  }
+
+  /** Reload with the same filters: shows a seller's status change without leaving the page. */
+  refresh(): void {
+    this.loadOrders(this.currentPage);
+  }
+
+  // Deposit (partial) payments
+  isDeposit(order: any): boolean {
+    return order?.payment_status === 'partial';
+  }
+
+  /** What was paid online through the gateway. */
+  getPaidOnline(order: any): number {
+    return Math.max(0, (Number(order?.amount_paid) || 0) - (Number(order?.amount_paid_on_delivery) || 0));
+  }
+
+  getPaidOnDelivery(order: any): number {
+    return Number(order?.amount_paid_on_delivery) || 0;
+  }
+
+  getRemaining(order: any): number {
+    if (order?.remaining_on_delivery !== undefined && order?.remaining_on_delivery !== null) {
+      return Number(order.remaining_on_delivery) || 0;
+    }
+    return Math.max(0, (Number(order?.total_price) || 0) - (Number(order?.amount_paid) || 0));
+  }
+
+  getPaymentLabel(order: any): string {
+    switch (order?.payment_status) {
+      case 'paid': return this.getPaidOnDelivery(order) > 0 ? 'مدفوع كامل (الباقي عند التسليم)' : 'مدفوع كامل';
+      case 'partial': return 'دفعة مقدمة';
+      case 'refunded': return 'مسترجع';
+      default: return 'غير مدفوع';
+    }
+  }
+
+  getPaymentBadgeClass(order: any): string {
+    switch (order?.payment_status) {
+      case 'paid': return 'badge-approved';
+      case 'partial': return 'badge-in-progress';
+      case 'refunded': return 'badge-pending';
+      default: return 'badge-rejected';
+    }
+  }
+
+  // Server totals when the API sends them, page totals otherwise.
+  getTotalPaidOnline(): number {
+    return this.summary ? Number(this.summary.paid_online) || 0
+      : this.displayedOrders.reduce((acc, o) => acc + this.getPaidOnline(o), 0);
+  }
+
+  getTotalPaidOnDelivery(): number {
+    return this.summary ? Number(this.summary.paid_on_delivery) || 0
+      : this.displayedOrders.reduce((acc, o) => acc + this.getPaidOnDelivery(o), 0);
+  }
+
+  getTotalRemaining(): number {
+    return this.summary ? Number(this.summary.remaining_on_delivery) || 0
+      : this.displayedOrders.filter(o => o.status !== 'cancelled').reduce((acc, o) => acc + this.getRemaining(o), 0);
+  }
+
+  getDepositOrdersCount(): number {
+    return this.summary ? Number(this.summary.deposit_orders_count) || 0
+      : this.displayedOrders.filter(o => this.isDeposit(o)).length;
   }
 
   // Financial calculation helpers
@@ -449,7 +525,9 @@ export class DealOrders implements OnInit {
       const taxAmount = Number(this.getOrderTaxAmount(order).toFixed(2));
       const hayaAmount = Number(this.getOrderCommissionAmount(order).toFixed(2));
       const netAmount = Number(this.getOrderSellerNetAmount(order).toFixed(2));
-      const payStatus = order.payment_status === 'paid' ? 'مدفوع' : 'غير مدفوع';
+      const payStatus = this.getPaymentLabel(order) + (this.isDeposit(order)
+        ? ` — مدفوع ${this.getPaidOnline(order).toFixed(2)} والباقي ${this.getRemaining(order).toFixed(2)}`
+        : '');
       const orderStatus = order.status || '—';
       const dateStr = order.created_at ? new Date(order.created_at).toLocaleString('ar-SA') : '—';
 
@@ -688,7 +766,9 @@ export class DealOrders implements OnInit {
       const netAmount = this.getOrderSellerNetAmount(o).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const isPaid = o.payment_status === 'paid';
       const payBadgeClass = isPaid ? 'badge-paid' : 'badge-unpaid';
-      const payStatus = isPaid ? 'مدفوع' : 'غير مدفوع';
+      const payStatus = this.getPaymentLabel(o) + (this.isDeposit(o)
+        ? `<br><small>مدفوع ${this.getPaidOnline(o).toFixed(2)} · الباقي ${this.getRemaining(o).toFixed(2)}</small>`
+        : '');
       const orderStatus = o.status || '—';
       const dateStr = o.created_at ? new Date(o.created_at).toLocaleString('ar-SA', {
         year: 'numeric',
