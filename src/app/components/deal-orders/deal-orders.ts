@@ -30,6 +30,8 @@ export class DealOrders implements OnInit {
   orderStatusFilter = '';
   // partial = deposit paid online, the rest due on delivery
   paymentStatusFilter = '';
+  // apple_pay | card
+  paymentMethodFilter = '';
   // Server totals for every order matching the filters (not just this page)
   summary: any = null;
   selectedSellerId = '';
@@ -88,7 +90,8 @@ export class DealOrders implements OnInit {
       this.selectedMonth > 0 ? this.selectedMonth : undefined,
       this.selectedYear,
       fetchPerPage,
-      this.paymentStatusFilter
+      this.paymentStatusFilter,
+      this.paymentMethodFilter
     ).subscribe({
       next: (res: any) => {
         let loadedOrders: any[] = [];
@@ -186,6 +189,11 @@ export class DealOrders implements OnInit {
     this.loadOrders(1);
   }
 
+  onPaymentMethodFilterChange(): void {
+    this.currentPage = 1;
+    this.loadOrders(1);
+  }
+
   onPaymentStatusFilterChange(): void {
     this.currentPage = 1;
     this.loadOrders(1);
@@ -224,6 +232,16 @@ export class DealOrders implements OnInit {
       case 'refunded': return 'مسترجع';
       default: return 'غير مدفوع';
     }
+  }
+
+  /** "Apple Pay · مدى •••• 1234" — empty when the gateway sent nothing. */
+  getPaymentMethodLabel(order: any): string {
+    const method = order?.payment_method === 'apple_pay' ? 'Apple Pay'
+      : order?.payment_method === 'card' ? 'بطاقة' : '';
+    const brands: Record<string, string> = { mada: 'مدى', visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex' };
+    const brand = order?.card_brand ? (brands[order.card_brand] ?? order.card_brand) : '';
+    const last4 = order?.card_last4 ? `•••• ${order.card_last4}` : '';
+    return [method, [brand, last4].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
   }
 
   getPaymentBadgeClass(order: any): string {
@@ -527,7 +545,7 @@ export class DealOrders implements OnInit {
       const netAmount = Number(this.getOrderSellerNetAmount(order).toFixed(2));
       const payStatus = this.getPaymentLabel(order) + (this.isDeposit(order)
         ? ` — مدفوع ${this.getPaidOnline(order).toFixed(2)} والباقي ${this.getRemaining(order).toFixed(2)}`
-        : '');
+        : '') + (this.getPaymentMethodLabel(order) ? ` (${this.getPaymentMethodLabel(order)})` : '');
       const orderStatus = order.status || '—';
       const dateStr = order.created_at ? new Date(order.created_at).toLocaleString('ar-SA') : '—';
 
@@ -768,7 +786,7 @@ export class DealOrders implements OnInit {
       const payBadgeClass = isPaid ? 'badge-paid' : 'badge-unpaid';
       const payStatus = this.getPaymentLabel(o) + (this.isDeposit(o)
         ? `<br><small>مدفوع ${this.getPaidOnline(o).toFixed(2)} · الباقي ${this.getRemaining(o).toFixed(2)}</small>`
-        : '');
+        : '') + (this.getPaymentMethodLabel(o) ? `<br><small>${this.getPaymentMethodLabel(o)}</small>` : '');
       const orderStatus = o.status || '—';
       const dateStr = o.created_at ? new Date(o.created_at).toLocaleString('ar-SA', {
         year: 'numeric',

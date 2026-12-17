@@ -220,6 +220,21 @@
           </select>
         </div>
 
+        <!-- Payment Method Filter -->
+        <div class="filter-wrap">
+          <select
+            class="form-select search-input"
+            style="padding: 9px 14px !important; min-width: 150px; background-color: var(--card-bg, #fff); color: var(--text-color, #1a1a2e);"
+            [(ngModel)]="paymentMethodFilter"
+            (change)="onPaymentMethodFilterChange()"
+            title="تصفية حسب طريقة الدفع"
+          >
+            <option value="">{{ 'كل طرق الدفع' }}</option>
+            <option value="apple_pay">{{ 'Apple Pay' }}</option>
+            <option value="card">{{ 'بطاقة' }}</option>
+          </select>
+        </div>
+
         <button type="button" class="btn-action-excel" (click)="refresh()" title="تحديث الطلبات">
           <i class="bi bi-arrow-clockwise"></i>
           <span>{{ 'تحديث' }}</span>
@@ -327,6 +342,10 @@
               <span class="status-badge" [ngClass]="getPaymentBadgeClass(order)">
                 {{ getPaymentLabel(order) }}
               </span>
+              <div *ngIf="getPaymentMethodLabel(order)" class="payment-method" style="margin-top: 4px; font-size: 12px; opacity: 0.8; white-space: nowrap;">
+                <i class="bi" [ngClass]="order.payment_method === 'apple_pay' ? 'bi-apple' : 'bi-credit-card'"></i>
+                {{ getPaymentMethodLabel(order) }}
+              </div>
             </td>
 
             <!-- Order Status -->
