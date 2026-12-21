@@ -1,0 +1,552 @@
+<div class="page-wrapper">
+
+  <!-- Toast Notification -->
+  <div *ngIf="toastMessage" class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100;">
+    <div class="toast show align-items-center text-white border-0 shadow-lg" [ngClass]="toastType === 'success' ? 'bg-success' : 'bg-danger'" role="alert">
+      <div class="d-flex">
+        <div class="toast-body d-flex align-items-center gap-2">
+          <i class="bi" [ngClass]="toastType === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'"></i>
+          <span>{{ toastMessage }}</span>
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" (click)="toastMessage = ''"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <i class="bi bi-camera-reels-fill"></i>
+      </div>
+      <div>
+        <h4 class="page-title">{{ 'Reel Reports' | translate }}</h4>
+        <p class="page-subtitle">{{ 'Review and manage reported reels' | translate }}</p>
+      </div>
+    </div>
+    <div class="total-badge" *ngIf="!loading">
+      <span>{{ total }}</span>
+    </div>
+  </div>
+
+  <!-- Tabs Bar -->
+  <div class="tabs-bar" *ngIf="!loading">
+    <button
+      class="tab-btn"
+      [class.active]="activeTab === 'pending'"
+      (click)="switchTab('pending')"
+    >
+      <i class="bi bi-hourglass-split"></i>
+      {{ 'Pending Review' | translate }}
+    </button>
+    <button
+      class="tab-btn"
+      [class.active]="activeTab === 'reviewed'"
+      (click)="switchTab('reviewed')"
+    >
+      <i class="bi bi-check-circle"></i>
+      {{ 'Reviewed' | translate }}
+    </button>
+    <button
+      class="tab-btn"
+      [class.active]="activeTab === 'resolved'"
+      (click)="switchTab('resolved')"
+    >
+      <i class="bi bi-check2-all"></i>
+      {{ 'Resolved' | translate }}
+    </button>
+  </div>
+
+  <!-- Search / Action Bar -->
+  <div class="action-bar" *ngIf="!loading">
+    <div class="search-box">
+      <i class="bi bi-search"></i>
+      <input
+        type="text"
+        class="search-input"
+        [placeholder]="'Search by owner, reel content or reason...' | translate"
+        [(ngModel)]="searchTerm"
+        (input)="applySearch()"
+      />
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="loading" class="loading-state">
+    <div class="spinner-ring"></div>
+    <p>{{ 'Loading reported reels...' | translate }}</p>
+  </div>
+
+  <!-- Table Card -->
+  <div *ngIf="!loading" class="table-card">
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'Reel Creator' | translate }}</th>
+            <th>{{ 'Reel Content' | translate }}</th>
+            <th class="text-center">{{ 'Interactions' | translate }}</th>
+            <th class="text-center">{{ 'Reports Count' | translate }}</th>
+            <th>{{ 'Latest Report Reason' | translate }}</th>
+            <th>{{ 'Date' | translate }}</th>
+            <th>{{ 'Status' | translate }}</th>
+            <th class="text-center">{{ 'Actions' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of filteredReports" class="table-row">
+
+            <!-- Reel Creator / Owner -->
+            <td>
+              <div class="user-cell">
+                <div class="user-avatar">
+                  <img
+                    *ngIf="item.user?.image || item.reel?.user?.image"
+                    [src]="item.user?.image || item.reel?.user?.image"
+                    [alt]="item.user?.name || item.reel?.user?.name || item.reel?.owner"
+                    class="avatar-img"
+                  />
+                  <div *ngIf="!(item.user?.image || item.reel?.user?.image)" class="avatar-placeholder">
+                    <i class="bi bi-person-fill"></i>
+                  </div>
+                </div>
+                <div class="user-info">
+                  <span class="user-name">{{ item.user?.name || item.reel?.user?.name || item.reel?.owner || '—' }}</span>
+                  <span class="user-id">ID: #{{ item.user?.id || item.reel?.user?.id || '—' }}</span>
+                </div>
+              </div>
+            </td>
+
+            <!-- Reel Content -->
+            <td class="clickable-cell" (click)="openContentModal('reel', item)" [title]="'Click to view full content' | translate">
+              <div class="comment-content-cell">
+                <div class="d-flex align-items-center gap-2 mb-1" *ngIf="thumbOf(item) || videoLinkOf(item)">
+                  <img *ngIf="thumbOf(item)" [src]="thumbOf(item)" alt="" style="width:44px;height:64px;object-fit:cover;border-radius:8px;" />
+                  <a *ngIf="videoLinkOf(item)" [href]="videoLinkOf(item)" target="_blank" rel="noopener" class="small" (click)="$event.stopPropagation()">
+                    <i class="bi bi-play-circle-fill me-1"></i>{{ 'Open Video' | translate }}
+                  </a>
+                </div>
+                <p class="comment-text" [title]="item.reel?.content || item.content">
+                  "{{ item.reel?.content || item.content || '—' }}"
+                </p>
+                <div class="comment-flags" *ngIf="item.reel?.is_hidden || item.reel?.is_deleted || item.reel?.hidden_by_admin">
+                  <span class="badge-flag danger" *ngIf="item.reel?.is_deleted">
+                    <i class="bi bi-trash"></i> {{ 'Hidden or Deleted' | translate }}
+                  </span>
+                  <span class="badge-flag warning" *ngIf="item.reel?.is_hidden || item.reel?.hidden_by_admin">
+                    <i class="bi bi-eye-slash"></i> {{ 'Hidden by Admin' | translate }}
+                  </span>
+                </div>
+              </div>
+            </td>
+
+            <!-- Interactions Stats -->
+            <td class="text-center">
+              <div class="d-flex justify-content-center gap-2 text-muted small">
+                <span title="Likes"><i class="bi bi-heart-fill text-danger me-1"></i>{{ item.counts?.likes ?? item.reel?.likes_count ?? 0 }}</span>
+                <span title="Comments"><i class="bi bi-chat-fill text-primary me-1"></i>{{ item.counts?.comments ?? item.reel?.comments_count ?? 0 }}</span>
+                <span title="Shares"><i class="bi bi-share-fill text-success me-1"></i>{{ item.counts?.shares ?? item.reel?.shares_count ?? 0 }}</span>
+              </div>
+            </td>
+
+            <!-- Reports Count -->
+            <td class="text-center">
+              <span class="reports-count-badge">
+                <i class="bi bi-flag-fill"></i>
+                {{ item.reports_count || (item.reports?.length) || 1 }}
+              </span>
+            </td>
+
+            <!-- Latest Reason -->
+            <td class="clickable-cell" (click)="openContentModal('reason', item)" [title]="'Click to view full content' | translate">
+              <div class="reasons-cell" *ngIf="item.reports && item.reports.length > 0">
+                <span class="reason-text" [title]="item.reports[0]?.reason">
+                  {{ item.reports[0]?.reason || ('No reason provided' | translate) }}
+                </span>
+                <span class="more-reasons" *ngIf="item.reports.length > 1">
+                  +{{ item.reports.length - 1 }} {{ 'more' | translate }}
+                </span>
+              </div>
+              <span *ngIf="!item.reports || item.reports.length === 0" class="reason-text" [title]="item.latest_reason || item.reason">
+                {{ item.latest_reason || item.reason || ('No reason provided' | translate) }}
+              </span>
+            </td>
+
+            <!-- Date -->
+            <td>
+              <span class="date-text">
+                {{ (item.reports && item.reports[0]?.created_at | date:'mediumDate') || (item.created_at | date:'mediumDate') || (item.reel?.created_at | date:'mediumDate') || '—' }}
+              </span>
+            </td>
+
+            <!-- Status -->
+            <td>
+              <span class="status-badge" [ngClass]="item.reel?.is_deleted ? 'danger' : (item.reel?.hidden_by_admin ? 'warning' : (item.status || activeTab || 'pending'))">
+                <ng-container *ngIf="item.reel?.is_deleted">{{ 'Hidden or Deleted' | translate }}</ng-container>
+                <ng-container *ngIf="!item.reel?.is_deleted && item.reel?.hidden_by_admin">{{ 'Hidden by Admin' | translate }}</ng-container>
+                <ng-container *ngIf="!item.reel?.is_deleted && !item.reel?.hidden_by_admin">
+                  {{ (item.status || activeTab || 'pending') | translate }}
+                </ng-container>
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center">
+              <div class="action-buttons">
+                <!-- Mark as Reviewed -->
+                <button
+                  *ngIf="activeTab === 'pending'"
+                  class="icon-btn success"
+                  [title]="'Mark as Reviewed' | translate"
+                  [disabled]="actionLoadingId === (item.reel?.id || item.id)"
+                  (click)="markAsReviewed(item)"
+                >
+                  <i class="bi bi-check-circle"></i>
+                </button>
+
+                <!-- View Details -->
+                <button
+                  class="icon-btn info"
+                  [title]="'View Details' | translate"
+                  (click)="openDetail(item)"
+                >
+                  <i class="bi bi-eye"></i>
+                </button>
+
+                <!-- Hide Reel -->
+                <button
+                  class="icon-btn warning"
+                  [title]="'Hide Reel' | translate"
+                  [disabled]="item.reel?.is_deleted || item.reel?.hidden_by_admin"
+                  (click)="openHideModal(item)"
+                >
+                  <i class="bi bi-eye-slash"></i>
+                </button>
+
+                <!-- Delete Reel -->
+                <button
+                  class="icon-btn danger"
+                  [title]="'Delete Reel' | translate"
+                  [disabled]="item.reel?.is_deleted"
+                  (click)="openDeleteModal(item)"
+                >
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Empty State -->
+          <tr *ngIf="filteredReports.length === 0">
+            <td colspan="8" class="empty-state-cell">
+              <div class="empty-state">
+                <i class="bi bi-shield-check"></i>
+                <h5>{{ 'No reel reports found' | translate }}</h5>
+                <p>{{ 'There are no reported reels matching your search criteria.' | translate }}</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-bar" *ngIf="lastPage > 1">
+      <span class="pagination-info">
+        {{ 'Showing page' | translate }} {{ currentPage }} {{ 'of' | translate }} {{ lastPage }} ({{ total }} {{ 'total' | translate }})
+      </span>
+      <div class="pagination-controls">
+        <button class="page-btn" [disabled]="currentPage === 1" (click)="prevPage()">
+          <i class="bi bi-chevron-right"></i>
+        </button>
+        <button
+          *ngFor="let p of getPageNumbers()"
+          class="page-btn"
+          [class.active]="p === currentPage"
+          (click)="loadReports(p)"
+        >
+          {{ p }}
+        </button>
+        <button class="page-btn" [disabled]="currentPage === lastPage" (click)="nextPage()">
+          <i class="bi bi-chevron-left"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIDE MODAL -->
+  <div *ngIf="showHideModal" class="modal-backdrop-custom">
+    <div class="modal-card">
+      <div class="modal-header-custom warning">
+        <div class="modal-icon warning">
+          <i class="bi bi-eye-slash-fill"></i>
+        </div>
+        <div>
+          <h5 class="modal-title-custom">{{ 'Hide Reel' | translate }}</h5>
+          <p class="modal-subtitle-custom">{{ 'Specify reason to notify creator' | translate }}</p>
+        </div>
+        <button class="btn-close-modal" (click)="closeHideModal()">&times;</button>
+      </div>
+      <div class="modal-body-custom">
+        <div class="form-group mb-3">
+          <label class="form-label-custom">{{ 'Reason for hiding (Optional)' | translate }}</label>
+          <textarea
+            class="form-control-custom"
+            rows="3"
+            [placeholder]="'Enter reason to send in notification...' | translate"
+            [(ngModel)]="actionReason"
+          ></textarea>
+        </div>
+      </div>
+      <div class="modal-footer-custom">
+        <button class="btn-cancel" (click)="closeHideModal()">{{ 'Cancel' | translate }}</button>
+        <button class="btn-action warning" [disabled]="modalLoading" (click)="submitHide()">
+          <span *ngIf="!modalLoading">{{ 'Confirm Hide' | translate }}</span>
+          <span *ngIf="modalLoading" class="spinner-border spinner-border-sm me-1"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE MODAL -->
+  <div *ngIf="showDeleteModal" class="modal-backdrop-custom">
+    <div class="modal-card">
+      <div class="modal-header-custom danger">
+        <div class="modal-icon danger">
+          <i class="bi bi-trash-fill"></i>
+        </div>
+        <div>
+          <h5 class="modal-title-custom">{{ 'Delete Reel' | translate }}</h5>
+          <p class="modal-subtitle-custom">{{ 'This action is permanent' | translate }}</p>
+        </div>
+        <button class="btn-close-modal" (click)="closeDeleteModal()">&times;</button>
+      </div>
+      <div class="modal-body-custom">
+        <div class="form-group mb-3">
+          <label class="form-label-custom">{{ 'Reason for deletion (Optional)' | translate }}</label>
+          <textarea
+            class="form-control-custom"
+            rows="3"
+            [placeholder]="'Enter reason to send in notification...' | translate"
+            [(ngModel)]="actionReason"
+          ></textarea>
+        </div>
+      </div>
+      <div class="modal-footer-custom">
+        <button class="btn-cancel" (click)="closeDeleteModal()">{{ 'Cancel' | translate }}</button>
+        <button class="btn-action danger" [disabled]="modalLoading" (click)="submitDelete()">
+          <span *ngIf="!modalLoading">{{ 'Confirm Delete' | translate }}</span>
+          <span *ngIf="modalLoading" class="spinner-border spinner-border-sm me-1"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK CONTENT PREVIEW MODAL -->
+  <div *ngIf="showContentModal && selectedItem" class="modal-backdrop-custom" (click)="closeContentModal()">
+    <div class="modal-card wide" (click)="$event.stopPropagation()">
+      <div class="modal-header-custom" [ngClass]="contentModalType === 'reel' ? 'info' : 'danger-header'">
+        <div class="modal-icon" [ngClass]="contentModalType === 'reel' ? 'info' : 'danger'">
+          <i class="bi" [ngClass]="contentModalIcon"></i>
+        </div>
+        <div>
+          <h5 class="modal-title-custom">{{ contentModalTitle }}</h5>
+          <p class="modal-subtitle-custom">
+            ID: #{{ selectedItem.reel?.id || selectedItem.id }}
+            <span *ngIf="selectedItem.user?.name || selectedItem.reel?.user?.name || selectedItem.reel?.owner">
+              • {{ selectedItem.user?.name || selectedItem.reel?.user?.name || selectedItem.reel?.owner }}
+            </span>
+          </p>
+        </div>
+        <button class="btn-close-modal" (click)="closeContentModal()">&times;</button>
+      </div>
+
+      <div class="modal-body-custom">
+        <!-- If viewing Reel Content -->
+        <ng-container *ngIf="contentModalType === 'reel'">
+          <div class="content-preview-container">
+            <div class="content-preview-header">
+              <div class="d-flex align-items-center gap-2">
+                <div class="user-avatar-sm">
+                  <img
+                    *ngIf="selectedItem.user?.image || selectedItem.reel?.user?.image"
+                    [src]="selectedItem.user?.image || selectedItem.reel?.user?.image"
+                    class="avatar-img"
+                  />
+                  <div *ngIf="!(selectedItem.user?.image || selectedItem.reel?.user?.image)" class="avatar-placeholder-sm">
+                    <i class="bi bi-person-fill"></i>
+                  </div>
+                </div>
+                <div>
+                  <div class="fw-bold">{{ selectedItem.user?.name || selectedItem.reel?.user?.name || selectedItem.reel?.owner || '—' }}</div>
+                  <div class="text-muted small">ID: #{{ selectedItem.user?.id || selectedItem.reel?.user?.id || '—' }}</div>
+                </div>
+              </div>
+              <button
+                class="btn-copy"
+                (click)="copyText(selectedItem.reel?.content || selectedItem.content || '')"
+                [title]="'Copy Text' | translate"
+              >
+                <i class="bi" [ngClass]="copySuccess ? 'bi-check2 text-success' : 'bi-clipboard'"></i>
+                <span>{{ (copySuccess ? 'Copied' : 'Copy Text') | translate }}</span>
+              </button>
+            </div>
+
+            <div class="full-content-box">
+              {{ selectedItem.reel?.content || selectedItem.content || ('No content available' | translate) }}
+            </div>
+
+            <!-- Also show latest reason below for context -->
+            <div class="mt-3 p-3 bg-light rounded-3 border" *ngIf="selectedItem.reports?.[0]?.reason || selectedItem.latest_reason || selectedItem.reason">
+              <div class="d-flex align-items-center gap-2 text-danger small fw-bold mb-1">
+                <i class="bi bi-flag-fill"></i>
+                <span>{{ 'Report Reason' | translate }}:</span>
+              </div>
+              <div class="small text-secondary">
+                {{ selectedItem.reports?.[0]?.reason || selectedItem.latest_reason || selectedItem.reason }}
+              </div>
+            </div>
+          </div>
+        </ng-container>
+
+        <!-- If viewing Report Reasons -->
+        <ng-container *ngIf="contentModalType === 'reason'">
+          <div class="content-preview-container">
+            <!-- List of all reports -->
+            <div class="reports-list-scroll" *ngIf="selectedItem.reports && selectedItem.reports.length > 0">
+              <div class="report-card-item" *ngFor="let rep of selectedItem.reports">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="reporter-badge">
+                    <i class="bi bi-person-fill me-1"></i>{{ rep.reported_by || ('Anonymous' | translate) }}
+                  </span>
+                  <span class="report-timestamp">{{ rep.created_at | date:'medium' }}</span>
+                </div>
+                <div class="report-reason-text">
+                  <i class="bi bi-chat-left-dots-fill text-warning me-1"></i>
+                  <strong>{{ 'Reason' | translate }}:</strong> {{ rep.reason || ('No reason provided' | translate) }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Fallback if no reports array -->
+            <div *ngIf="!selectedItem.reports || selectedItem.reports.length === 0" class="full-content-box reason-fallback">
+              <div class="d-flex align-items-center gap-2 text-danger mb-2">
+                <i class="bi bi-flag-fill"></i>
+                <strong>{{ 'Report Reason' | translate }}:</strong>
+              </div>
+              <p class="mb-0">{{ selectedItem.latest_reason || selectedItem.reason || ('No reason provided' | translate) }}</p>
+            </div>
+
+            <!-- Reel snippet for context -->
+            <div class="mt-3 p-3 bg-light rounded-3 border" *ngIf="selectedItem.reel?.content || selectedItem.content">
+              <div class="d-flex align-items-center gap-2 text-primary small fw-bold mb-1">
+                <i class="bi bi-camera-reels"></i>
+                <span>{{ 'Reel Content' | translate }}:</span>
+              </div>
+              <div class="small text-secondary text-truncate">
+                "{{ selectedItem.reel?.content || selectedItem.content }}"
+              </div>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+
+      <div class="modal-footer-custom">
+        <button class="btn-action info me-2" (click)="viewFullDetailsFromContent()">
+          <i class="bi bi-eye me-1"></i> {{ 'View Full Details' | translate }}
+        </button>
+        <button class="btn-cancel" (click)="closeContentModal()">{{ 'Close' | translate }}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAILS MODAL -->
+  <div *ngIf="showDetailModal && selectedItem" class="modal-backdrop-custom" (click)="closeDetail()">
+    <div class="modal-card wide" (click)="$event.stopPropagation()">
+      <div class="modal-header-custom info">
+        <div class="modal-icon info">
+          <i class="bi bi-file-earmark-text-fill"></i>
+        </div>
+        <div>
+          <h5 class="modal-title-custom">{{ 'Report Details' | translate }}</h5>
+          <p class="modal-subtitle-custom">ID: #{{ selectedItem.reel?.id || selectedItem.id }}</p>
+        </div>
+        <button class="btn-close-modal" (click)="closeDetail()">&times;</button>
+      </div>
+      <div class="modal-body-custom">
+        <div class="detail-section mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="detail-label mb-0">{{ 'Reel Content' | translate }}</h6>
+            <button
+              class="btn-copy-sm"
+              (click)="copyText(selectedItem.reel?.content || selectedItem.content || '')"
+              [title]="'Copy Text' | translate"
+            >
+              <i class="bi" [ngClass]="copySuccess ? 'bi-check2 text-success' : 'bi-clipboard'"></i>
+              <span>{{ (copySuccess ? 'Copied' : 'Copy Text') | translate }}</span>
+            </button>
+          </div>
+          <div class="detail-box font-mono">
+            "{{ selectedItem.reel?.content || selectedItem.content || '—' }}"
+          </div>
+          <div class="mt-2 d-flex align-items-center gap-2" *ngIf="thumbOf(selectedItem) || videoLinkOf(selectedItem)">
+            <img *ngIf="thumbOf(selectedItem)" [src]="thumbOf(selectedItem)" alt="" style="width:90px;height:160px;object-fit:cover;border-radius:10px;" />
+            <a *ngIf="videoLinkOf(selectedItem)" [href]="videoLinkOf(selectedItem)" target="_blank" rel="noopener">
+              <i class="bi bi-play-circle-fill me-1"></i>{{ 'Open Video' | translate }}
+            </a>
+          </div>
+        </div>
+        <div class="detail-section mb-3">
+          <h6 class="detail-label">{{ 'Creator Information' | translate }}</h6>
+          <div class="detail-box">
+            <p class="mb-1"><strong>{{ 'Name' | translate }}:</strong> {{ selectedItem.user?.name || selectedItem.reel?.user?.name || selectedItem.reel?.owner || '—' }}</p>
+            <p class="mb-0" *ngIf="selectedItem.user?.email || selectedItem.reel?.user?.email">
+              <strong>{{ 'Email' | translate }}:</strong> {{ selectedItem.user?.email || selectedItem.reel?.user?.email }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Reports List -->
+        <div class="detail-section mb-3" *ngIf="selectedItem.reports && selectedItem.reports.length > 0">
+          <h6 class="detail-label text-danger">
+            <i class="bi bi-flag-fill me-1"></i>{{ 'Reports List' | translate }} ({{ selectedItem.reports.length }})
+          </h6>
+          <div class="reports-list-scroll">
+            <div class="report-card-item" *ngFor="let rep of selectedItem.reports">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="reporter-badge"><i class="bi bi-person-fill me-1"></i>{{ rep.reported_by || ('Anonymous' | translate) }}</span>
+                <span class="report-timestamp">{{ rep.created_at | date:'medium' }}</span>
+              </div>
+              <div class="report-reason-text">
+                <i class="bi bi-chat-left-dots-fill text-warning me-1"></i>
+                <strong>{{ 'Reason' | translate }}:</strong> {{ rep.reason || ('No reason provided' | translate) }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fallback Report Reason if no reports array -->
+        <div class="detail-section mb-3" *ngIf="(!selectedItem.reports || selectedItem.reports.length === 0) && (selectedItem.latest_reason || selectedItem.reason)">
+          <h6 class="detail-label text-danger">
+            <i class="bi bi-flag-fill me-1"></i>{{ 'Report Reason' | translate }}
+          </h6>
+          <div class="detail-box">
+            {{ selectedItem.latest_reason || selectedItem.reason }}
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer-custom">
+        <button
+          *ngIf="activeTab === 'pending'"
+          class="btn-action success me-2"
+          [disabled]="actionLoadingId === (selectedItem.reel?.id || selectedItem.id)"
+          (click)="markAsReviewed(selectedItem); closeDetail()"
+        >
+          <i class="bi bi-check-circle me-1"></i> {{ 'Mark as Reviewed' | translate }}
+        </button>
+        <button class="btn-cancel" (click)="closeDetail()">{{ 'Close' | translate }}</button>
+      </div>
+    </div>
+  </div>
+
+</div>

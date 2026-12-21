@@ -43,6 +43,8 @@ import { Loyalty } from './components/loyalty/loyalty';
 import { SendNotifications } from './components/send-notifications/send-notifications';
 import { CommentReports } from './components/comment-reports/comment-reports';
 import { PostReports } from './components/post-reports/post-reports';
+import { ReelReports } from './components/reel-reports/reel-reports';
+import { ReelCommentReports } from './components/reel-comment-reports/reel-comment-reports';
 import { Invites } from './components/invites/invites';
 import { PinnedPosts } from './components/pinned-posts/pinned-posts';
 import { SupportDepartments } from './components/support-departments/support-departments';
@@ -143,6 +145,8 @@ export const routes: Routes = [
       { path: 'send-notifications', component: SendNotifications, data: { role: 'notifications' } },
       { path: 'comment-reports', component: CommentReports, data: { role: 'reports' } },
       { path: 'post-reports', component: PostReports, data: { role: 'reports' } },
+      { path: 'reel-reports', component: ReelReports, data: { role: 'reports' } },
+      { path: 'reel-comment-reports', component: ReelCommentReports, data: { role: 'reports' } },
       { path: 'support-departments', component: SupportDepartments, data: { role: 'support' } },
       { path: 'support-chats', component: SupportChats, data: { role: 'support' } },
     ],

@@ -73,6 +73,8 @@ export class Sidebar implements OnInit {
       children: [
         { name: 'Comment Reports', path: '/admin/comment-reports', icon: 'bi bi-chat-right-quote' },
         { name: 'Post Reports', path: '/admin/post-reports', icon: 'bi bi-file-earmark-post' },
+        { name: 'Reel Reports', path: '/admin/reel-reports', icon: 'bi bi-camera-reels' },
+        { name: 'Reel Comment Reports', path: '/admin/reel-comment-reports', icon: 'bi bi-chat-square-dots' },
       ],
     },
     {
