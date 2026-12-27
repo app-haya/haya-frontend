@@ -199,6 +199,91 @@ export class DealOrders implements OnInit {
     this.loadOrders(1);
   }
 
+  // Payment status tabs (MyFatoorah-style), same filter as the dropdown used to be.
+  statusTabs = [
+    { value: '', label: 'الكل', dot: '' },
+    { value: 'paid', label: 'مدفوع كامل', dot: 'dot-green' },
+    { value: 'partial', label: 'دفعة مقدمة', dot: 'dot-amber' },
+    { value: 'refunded', label: 'مسترجع', dot: 'dot-gray' },
+    { value: 'unpaid', label: 'غير مدفوع', dot: 'dot-red' },
+  ];
+
+  selectStatusTab(value: string): void {
+    if (this.paymentStatusFilter === value) return;
+    this.paymentStatusFilter = value;
+    this.onPaymentStatusFilterChange();
+  }
+
+  /** The filters in effect, shown as chips above the table. */
+  getActiveFilterChips(): { label: string; value: string }[] {
+    const chips = [{ label: 'الفترة', value: `${this.getSelectedMonthLabel()} ${this.selectedYear}` }];
+    const tab = this.statusTabs.find(t => t.value === this.paymentStatusFilter);
+    if (this.paymentStatusFilter && tab) chips.push({ label: 'حالة الدفع', value: tab.label });
+    if (this.paymentMethodFilter) chips.push({ label: 'طريقة الدفع', value: this.paymentMethodFilter === 'apple_pay' ? 'Apple Pay' : 'بطاقة' });
+    const statuses: Record<string, string> = { pending: 'قيد الانتظار', 'in delivery': 'قيد التوصيل', received: 'تم التسليم', cancelled: 'ملغي' };
+    if (this.orderStatusFilter) chips.push({ label: 'حالة الطلب', value: statuses[this.orderStatusFilter] ?? this.orderStatusFilter });
+    const seller = this.getSelectedSeller();
+    if (seller) chips.push({ label: 'البائع', value: seller.name });
+    if (this.searchTerm) chips.push({ label: 'بحث', value: this.searchTerm });
+    return chips;
+  }
+
+  // Gateway fee (1.95% + 0.50 SAR on Visa/Mastercard, VAT 15% on it), worked out by the server.
+  hasGatewayFee(order: any): boolean {
+    return order?.gateway_fee !== null && order?.gateway_fee !== undefined;
+  }
+
+  getGatewayFee(order: any): number {
+    return Number(order?.gateway_fee) || 0;
+  }
+
+  getGatewayNet(order: any): number {
+    return this.hasGatewayFee(order) ? Number(order.net_amount) || 0 : this.getPaidOnline(order);
+  }
+
+  getCardBrandLabel(order: any): string {
+    const brands: Record<string, string> = { mada: 'مدى', visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex' };
+    return order?.card_brand ? (brands[order.card_brand] ?? order.card_brand) : '';
+  }
+
+  getPaymentMethodName(order: any): string {
+    return order?.payment_method === 'apple_pay' ? 'Apple Pay' : order?.payment_method === 'card' ? 'بطاقة' : '';
+  }
+
+  getGatewayOrderRef(order: any): string {
+    return order?.edfapay_payment?.order_id || '';
+  }
+
+  getGatewayTransactionId(order: any): string {
+    return order?.edfapay_payment?.transaction_id || '';
+  }
+
+  getGatewayPaidAt(order: any): string | null {
+    const p = order?.edfapay_payment;
+    return p && p.status === 'paid' ? p.updated_at : null;
+  }
+
+  getTotalGatewayPaid(): number {
+    return Number(this.summary?.gateway_paid_amount) || 0;
+  }
+
+  getTotalGatewayFees(): number {
+    return Number(this.summary?.gateway_fees) || 0;
+  }
+
+  getTotalGatewayNet(): number {
+    return Number(this.summary?.gateway_net) || 0;
+  }
+
+  getGatewayUnknownCount(): number {
+    return Number(this.summary?.gateway_fees_unknown) || 0;
+  }
+
+  copyText(text: string): void {
+    if (!text) return;
+    navigator.clipboard?.writeText(text).then(() => this.notification.success('تم النسخ'));
+  }
+
   /** Reload with the same filters: shows a seller's status change without leaving the page. */
   refresh(): void {
     this.loadOrders(this.currentPage);

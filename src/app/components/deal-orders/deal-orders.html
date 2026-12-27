@@ -148,11 +148,49 @@
         <span class="ms-val">{{ getTotalRemaining() | number:'1.2-2' }} <small>SAR</small></span>
       </div>
     </div>
+    <div class="ms-card ms-card-gateway">
+      <div class="ms-icon"><i class="bi bi-bank"></i></div>
+      <div class="ms-body">
+        <span class="ms-label">{{ 'رسوم البوابة (فيزا وماستر)' }}</span>
+        <span class="ms-val">{{ getTotalGatewayFees() | number:'1.2-2' }} <small>SAR</small></span>
+        <span class="ms-sub">{{ '1.95% + نص ريال لكل عملية' }}</span>
+      </div>
+    </div>
+    <div class="ms-card ms-card-net">
+      <div class="ms-icon"><i class="bi bi-safe2"></i></div>
+      <div class="ms-body">
+        <span class="ms-label">{{ 'المستحق من البوابة بعد الرسوم' }}</span>
+        <span class="ms-val val-green">{{ getTotalGatewayNet() | number:'1.2-2' }} <small>SAR</small></span>
+        <span class="ms-sub">{{ 'من' }} {{ getTotalGatewayPaid() | number:'1.2-2' }} {{ 'مدفوعة أونلاين' }}</span>
+      </div>
+    </div>
     <div class="ms-card ms-card-net" *ngIf="getTotalPaidOnDelivery() > 0">
       <div class="ms-icon"><i class="bi bi-truck"></i></div>
       <div class="ms-body">
         <span class="ms-label">{{ 'المستلم عند التسليم' }}</span>
         <span class="ms-val val-green">{{ getTotalPaidOnDelivery() | number:'1.2-2' }} <small>SAR</small></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MYFATOORAH-STYLE FILTER BAR: applied filters + payment status tabs ── -->
+  <div class="mf-filter-card">
+    <div class="mf-applied">
+      <span class="mf-applied-title"><i class="bi bi-funnel-fill"></i> {{ 'الفلاتر المطبقة' }}</span>
+      <span class="mf-chip" *ngFor="let c of getActiveFilterChips()">
+        <span class="mf-chip-label">{{ c.label }}</span>
+        <span class="mf-chip-value">{{ c.value }}</span>
+      </span>
+      <span class="mf-count"><strong>{{ total || displayedOrders.length }}</strong> {{ 'العمليات' }}</span>
+    </div>
+    <div class="mf-tabs-row">
+      <span class="mf-tabs-title">{{ 'حالة الدفع' }}</span>
+      <div class="mf-tabs" role="tablist">
+        <button type="button" role="tab" class="mf-tab" *ngFor="let t of statusTabs"
+                [class.active]="paymentStatusFilter === t.value" [attr.aria-selected]="paymentStatusFilter === t.value"
+                (click)="selectStatusTab(t.value)">
+          <span class="mf-dot" *ngIf="t.dot" [ngClass]="t.dot"></span>{{ t.label }}
+        </button>
       </div>
     </div>
   </div>
@@ -205,21 +243,6 @@
           </select>
         </div>
 
-        <!-- Payment Filter: deposit vs fully paid -->
-        <div class="filter-wrap">
-          <select
-            class="form-select search-input"
-            style="padding: 9px 14px !important; min-width: 170px; background-color: var(--card-bg, #fff); color: var(--text-color, #1a1a2e);"
-            [(ngModel)]="paymentStatusFilter"
-            (change)="onPaymentStatusFilterChange()"
-            title="تصفية حسب حالة الدفع"
-          >
-            <option value="">{{ 'كل حالات الدفع' }}</option>
-            <option value="partial">{{ 'دفعة مقدمة (الباقي عند التسليم)' }}</option>
-            <option value="paid">{{ 'مدفوع كامل' }}</option>
-          </select>
-        </div>
-
         <!-- Payment Method Filter -->
         <div class="filter-wrap">
           <select
@@ -249,137 +272,115 @@
     <p>{{ 'Loading orders...' | translate }}</p>
   </div>
 
-  <!-- Table Card -->
-  <div *ngIf="!loading" class="table-card">
+  <!-- Table Card (MyFatoorah-style grouped columns) -->
+  <div *ngIf="!loading" class="table-card mf-table-card">
+    <div class="mf-toolbar">
+      <div class="mf-tools">
+        <button type="button" class="mf-tool" (click)="printOrDownloadPdf()"><i class="bi bi-printer"></i> {{ 'طباعة' }}</button>
+        <button type="button" class="mf-tool" (click)="exportToExcel()"><i class="bi bi-download"></i> {{ 'تصدير' }}</button>
+        <button type="button" class="mf-tool" (click)="refresh()"><i class="bi bi-arrow-clockwise"></i> {{ 'تحديث' }}</button>
+      </div>
+      <span class="mf-note" *ngIf="getGatewayUnknownCount() > 0">
+        <i class="bi bi-info-circle"></i>
+        {{ getGatewayUnknownCount() }} {{ 'عملية ما وصل نوع بطاقتها من البوابة، رسومها تنحسب أول ما يوصل' }}
+      </span>
+    </div>
+
     <div class="table-responsive">
-      <!-- Orders Table -->
-      <table class="data-table">
+      <table class="mf-table">
         <thead>
           <tr>
-            <th>{{ 'Buyer' | translate }}</th>
-            <th>{{ 'Seller' | translate }}</th>
-            <th>{{ 'Deal Title' | translate }}</th>
-            <th>{{ 'السعر وتوزيع المبالغ' }} ({{ 'SAR' | translate }})</th>
-            <th>{{ 'Payment Status' | translate }}</th>
-            <th>{{ 'Order Status' | translate }}</th>
-            <th>{{ 'Invoice' | translate }}</th>
-            <th>{{ 'Created At' | translate }}</th>
+            <th class="mf-col-invoice">{{ 'تفاصيل الطلب' }}</th>
+            <th>{{ 'بيانات العميل' }}</th>
+            <th>{{ 'تفاصيل العملية' }}</th>
+            <th>{{ 'مرجع عملية الدفع' }}</th>
+            <th class="mf-col-amount">{{ 'تفاصيل المبلغ' }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let order of displayedOrders" class="table-row">
-            <!-- Buyer -->
-            <td>
-              <div class="title-cell">
-                <span class="deal-title-text" style="max-width: 150px;" [title]="order.user?.name || ''">{{ order.user?.name || '—' }}</span>
-                <span class="deal-id-tag">{{ order.user?.phone || '—' }}</span>
+          <tr *ngFor="let order of displayedOrders" class="mf-row">
+            <!-- Order details -->
+            <td class="mf-col-invoice">
+              <div class="mf-line">
+                <span class="mf-k">{{ 'رقم الطلب' }}:</span>
+                <a class="mf-link" [routerLink]="['/admin/deal-details', order.deal_id]" [state]="{ deal: order.deal }">#{{ order.id }}</a>
+              </div>
+              <div class="mf-line mf-title" [title]="order.deal?.title || ''">{{ order.deal?.title || '—' }}</div>
+              <div class="mf-line"><span class="mf-k">{{ 'مبلغ الطلب' }}:</span> <strong>{{ order.total_price | number:'1.2-2' }} {{ 'ريال' }}</strong></div>
+              <div class="mf-line"><span class="mf-k">{{ 'تاريخ الإنشاء' }}:</span> <bdi>{{ order.created_at | date:'yyyy-MM-dd HH:mm' }}</bdi></div>
+              <div class="mf-line" *ngIf="order.invoice_url">
+                <a href="javascript:void(0)" class="mf-link" (click)="openInvoiceModal(order.invoice_url)"><i class="bi bi-file-earmark-pdf"></i> {{ 'الفاتورة' }}</a>
               </div>
             </td>
 
-            <!-- Seller -->
+            <!-- Customer -->
             <td>
-              <div class="title-cell">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span class="deal-title-text" style="max-width: 130px;" [title]="order.deal?.user?.name || ''">{{ order.deal?.user?.name || '—' }}</span>
-                  <span class="seller-type-mini-badge" [class.badge-biz]="isCommercial(order)" [class.badge-pers]="!isCommercial(order)">
-                    {{ isCommercial(order) ? 'تجاري' : 'شخصي' }}
-                  </span>
-                </div>
-                <span class="deal-id-tag">{{ order.deal?.user?.phone || '—' }}</span>
+              <div class="mf-line"><span class="mf-k">{{ 'المشتري' }}:</span> <strong>{{ order.user?.name || '—' }}</strong></div>
+              <div class="mf-line"><span class="mf-k">{{ 'الجوال' }}:</span> <bdi>{{ order.user?.phone || '—' }}</bdi></div>
+              <div class="mf-line mf-seller">
+                <span class="mf-k">{{ 'البائع' }}:</span> {{ order.deal?.user?.name || '—' }}
+                <span class="seller-type-mini-badge" [class.badge-biz]="isCommercial(order)" [class.badge-pers]="!isCommercial(order)">{{ isCommercial(order) ? 'تجاري' : 'شخصي' }}</span>
               </div>
             </td>
 
-            <!-- Deal Title -->
+            <!-- Transaction -->
             <td>
-              <div style="display: flex; flex-direction: column; gap: 2px;">
-                <a [routerLink]="['/admin/deal-details', order.deal_id]" [state]="{ deal: order.deal }" class="view-link-btn text-purple-link" [title]="'Click to view deal details' | translate" style="font-weight: 600;">
-                  {{ order.deal?.title || '—' }}
-                  <i class="bi bi-box-arrow-up-right" style="font-size: 0.75rem; opacity: 0.85;"></i>
-                </a>
-                <span *ngIf="order.deal?.description" style="font-size: 0.78rem; color: #6b7280; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" [title]="order.deal?.description">
-                  {{ order.deal?.description }}
+              <div class="mf-line">
+                <span class="mf-pill" [ngClass]="'mf-pill-' + (order.payment_status || 'unpaid')">
+                  <i class="bi" [ngClass]="order.payment_status === 'paid' ? 'bi-check-circle-fill' : order.payment_status === 'partial' ? 'bi-hourglass-split' : order.payment_status === 'refunded' ? 'bi-arrow-counterclockwise' : 'bi-x-circle-fill'"></i>
+                  {{ getPaymentLabel(order) }}
+                </span>
+              </div>
+              <div class="mf-line" *ngIf="getGatewayPaidAt(order)"><span class="mf-k">{{ 'التاريخ' }}:</span> <bdi>{{ getGatewayPaidAt(order) | date:'yyyy-MM-dd HH:mm' }}</bdi></div>
+              <div class="mf-line" *ngIf="getPaymentMethodName(order)"><span class="mf-k">{{ 'طريقة الدفع' }}:</span>
+                <i class="bi" [ngClass]="order.payment_method === 'apple_pay' ? 'bi-apple' : 'bi-credit-card'"></i> {{ getPaymentMethodName(order) }}
+                <ng-container *ngIf="getCardBrandLabel(order)"> · {{ getCardBrandLabel(order) }}</ng-container>
+              </div>
+              <div class="mf-line" *ngIf="order.card_last4"><span class="mf-k">{{ 'البطاقة' }}:</span> <bdi class="mf-mono">•••• {{ order.card_last4 }}</bdi></div>
+              <div class="mf-line"><span class="mf-k">{{ 'حالة الطلب' }}:</span>
+                <span class="status-badge mf-status-sm" [ngClass]="order.status === 'pending' ? 'badge-pending' : order.status === 'in delivery' ? 'badge-in-progress' : order.status === 'received' ? 'badge-approved' : 'badge-rejected'">
+                  {{ (order.status === 'pending' ? 'Pending' : order.status === 'in delivery' ? 'Out for Delivery' : order.status === 'received' ? 'Delivered' : 'Cancelled') | translate }}
                 </span>
               </div>
             </td>
 
-            <!-- Price & Financial Breakdown -->
+            <!-- Payment references -->
             <td>
-              <div class="amount-cell" style="display: flex; flex-direction: column; gap: 2px; align-items: flex-start;">
-                <span class="amount-value" style="font-weight: 800; font-size: 0.95rem;">
-                  {{ order.total_price | number:'1.2-2' }} <small style="font-size: 0.75rem;">SAR</small>
-                </span>
-                <div class="order-breakdown-tags" *ngIf="isDeposit(order) || getPaidOnDelivery(order) > 0">
-                  <span class="ob-tag ob-net" [title]="'المدفوع أونلاين عبر بوابة الدفع'">
-                    مدفوع أونلاين: {{ getPaidOnline(order) | number:'1.2-2' }}
-                  </span>
-                  <span class="ob-tag ob-tax" *ngIf="isDeposit(order)" [title]="'الباقي يُدفع عند التسليم'">
-                    الباقي عند التسليم: {{ getRemaining(order) | number:'1.2-2' }}
-                  </span>
-                  <span class="ob-tag ob-exempt" *ngIf="getPaidOnDelivery(order) > 0" [title]="'استُلم الباقي عند التسليم'">
-                    استُلم عند التسليم: {{ getPaidOnDelivery(order) | number:'1.2-2' }}
-                    <ng-container *ngIf="order.delivery_payment_confirmed_at">({{ order.delivery_payment_confirmed_at | date:'yyyy-MM-dd' }})</ng-container>
-                  </span>
-                </div>
-                <div class="order-breakdown-tags">
-                  <span class="ob-tag ob-haya" [title]="'عمولة تطبيق هيا 2.5%'">
-                    هيا (2.5%): {{ getOrderCommissionAmount(order) | number:'1.2-2' }}
-                  </span>
-                  <span class="ob-tag ob-tax" *ngIf="isCommercial(order)" [title]="'ضريبة القيمة المضافة 15%'">
-                    ضريبة (15%): {{ getOrderTaxAmount(order) | number:'1.2-2' }}
-                  </span>
-                  <span class="ob-tag ob-exempt" *ngIf="!isCommercial(order)" [title]="'حساب شخصي معفى من الضريبة'">
-                    ضريبة: معفى (0%)
-                  </span>
-                  <span class="ob-tag ob-net" [title]="'صافي مستحقات البائع'">
-                    صافي البائع: {{ getOrderSellerNetAmount(order) | number:'1.2-2' }}
-                  </span>
-                </div>
+              <ng-container *ngIf="getGatewayOrderRef(order); else noRef">
+                <div class="mf-line"><span class="mf-k">{{ 'مرجع الطلب' }}:</span></div>
+                <div class="mf-line mf-mono mf-copy" (click)="copyText(getGatewayOrderRef(order))" title="نسخ">{{ getGatewayOrderRef(order) }} <i class="bi bi-copy"></i></div>
+                <ng-container *ngIf="getGatewayTransactionId(order)">
+                  <div class="mf-line"><span class="mf-k">{{ 'رقم العملية' }}:</span></div>
+                  <div class="mf-line mf-mono mf-copy" (click)="copyText(getGatewayTransactionId(order))" title="نسخ">{{ getGatewayTransactionId(order) }} <i class="bi bi-copy"></i></div>
+                </ng-container>
+              </ng-container>
+              <ng-template #noRef><span class="text-muted">—</span></ng-template>
+            </td>
+
+            <!-- Amounts -->
+            <td class="mf-col-amount">
+              <div class="mf-amt"><span class="mf-k">{{ 'المبلغ المدفوع' }}:</span> <strong>{{ getPaidOnline(order) | number:'1.2-2' }} {{ 'ريال' }}</strong></div>
+              <ng-container *ngIf="hasGatewayFee(order); else feePending">
+                <ng-container *ngIf="getGatewayFee(order) > 0; else noFee">
+                  <div class="mf-amt"><span class="mf-k">{{ 'رسوم البوابة' }}:</span> {{ getGatewayFee(order) | number:'1.2-2' }} {{ 'ريال' }}</div>
+                </ng-container>
+                <ng-template #noFee><div class="mf-amt mf-free">{{ 'بدون رسوم بوابة' }} ({{ getCardBrandLabel(order) === 'مدى' ? 'مدى' : (getPaymentMethodName(order) || 'مدى') }})</div></ng-template>
+              </ng-container>
+              <ng-template #feePending>
+                <div class="mf-amt mf-muted" *ngIf="order.payment_status === 'refunded'">{{ 'مسترجع، بدون رسوم' }}</div>
+                <div class="mf-amt mf-muted" *ngIf="order.payment_status !== 'refunded' && getPaidOnline(order) > 0">{{ 'الرسوم: بانتظار نوع البطاقة' }}</div>
+              </ng-template>
+              <div class="mf-amt mf-net"><span class="mf-k">{{ 'المبلغ المستحق' }}:</span> {{ getGatewayNet(order) | number:'1.2-2' }} {{ 'ريال' }}</div>
+              <div class="mf-amt mf-muted" *ngIf="isDeposit(order)">{{ 'الباقي عند التسليم' }}: {{ getRemaining(order) | number:'1.2-2' }}</div>
+              <div class="mf-split">
+                <span class="ob-tag ob-haya">{{ 'هيا (2.5%)' }}: {{ getOrderCommissionAmount(order) | number:'1.2-2' }}</span>
+                <span class="ob-tag ob-net">{{ 'صافي البائع' }}: {{ getOrderSellerNetAmount(order) | number:'1.2-2' }}</span>
               </div>
-            </td>
-
-            <!-- Payment Status -->
-            <td>
-              <span class="status-badge" [ngClass]="getPaymentBadgeClass(order)">
-                {{ getPaymentLabel(order) }}
-              </span>
-              <div *ngIf="getPaymentMethodLabel(order)" class="payment-method" style="margin-top: 4px; font-size: 12px; opacity: 0.8; white-space: nowrap;">
-                <i class="bi" [ngClass]="order.payment_method === 'apple_pay' ? 'bi-apple' : 'bi-credit-card'"></i>
-                {{ getPaymentMethodLabel(order) }}
-              </div>
-            </td>
-
-            <!-- Order Status -->
-            <td>
-              <span class="status-badge" [ngClass]="
-                order.status === 'pending'
-                  ? 'badge-pending'
-                  : order.status === 'in delivery'
-                  ? 'badge-in-progress'
-                  : order.status === 'received'
-                  ? 'badge-approved'
-                  : 'badge-rejected'
-              ">
-                {{ (order.status === 'pending' ? 'Pending' : order.status === 'in delivery' ? 'Out for Delivery' : order.status === 'received' ? 'Delivered' : 'Cancelled') | translate }}
-              </span>
-            </td>
-
-            <!-- Invoice -->
-            <td>
-              <a *ngIf="order.invoice_url" href="javascript:void(0)" (click)="openInvoiceModal(order.invoice_url)" class="view-link-btn text-purple-link">
-                <i class="bi bi-file-earmark-pdf"></i> {{ 'View' | translate }}
-              </a>
-              <span *ngIf="!order.invoice_url" class="text-muted">—</span>
-            </td>
-
-            <!-- Created At -->
-            <td>
-              <span class="geo-id">{{ order.created_at | date:'yyyy-MM-dd HH:mm' }}</span>
             </td>
           </tr>
 
-          <!-- Empty State for Orders -->
           <tr *ngIf="displayedOrders.length === 0">
-            <td colspan="8" class="empty-state">
+            <td colspan="5" class="empty-state">
               <div class="empty-content">
                 <i class="bi bi-inbox"></i>
                 <p>{{ 'لا توجد طلبات شراء مسجلة في هذا الشهر' }}</p>
@@ -390,20 +391,13 @@
       </table>
     </div>
 
-    <!-- Pagination -->
-    <div class="pagination-bar" *ngIf="lastPage > 1 && selectedMonth === 0">
-      <button class="page-btn" (click)="prevPage()" [disabled]="currentPage === 1">
-        <i class="bi bi-chevron-right"></i>
-      </button>
-      <button
-        class="page-btn"
-        *ngFor="let p of getPageNumbers()"
-        [class.active]="p === currentPage"
-        (click)="loadOrders(p)"
-      >{{ p }}</button>
-      <button class="page-btn" (click)="nextPage()" [disabled]="currentPage === lastPage">
-        <i class="bi bi-chevron-left"></i>
-      </button>
+    <div class="mf-footer">
+      <span class="mf-records">{{ 'عرض' }} {{ displayedOrders.length }} {{ 'من مجموع' }} {{ total || displayedOrders.length }} {{ 'سجل' }}</span>
+      <div class="pagination-bar" *ngIf="lastPage > 1 && selectedMonth === 0">
+        <button class="page-btn" (click)="prevPage()" [disabled]="currentPage === 1">{{ 'السابق' }}</button>
+        <button class="page-btn" *ngFor="let p of getPageNumbers()" [class.active]="p === currentPage" (click)="loadOrders(p)">{{ p }}</button>
+        <button class="page-btn" (click)="nextPage()" [disabled]="currentPage === lastPage">{{ 'التالي' }}</button>
+      </div>
     </div>
   </div>
 
