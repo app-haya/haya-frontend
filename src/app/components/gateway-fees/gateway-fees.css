@@ -1,0 +1,72 @@
+:host { display: block; }
+.gf-page { padding: 24px; font-family: 'Cairo', sans-serif; color: #1e1b4b; }
+.gf-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.gf-head h1 { margin: 0 0 4px; font-size: 1.4rem; font-weight: 800; }
+.gf-head p { margin: 0; color: #64748b; font-size: 0.85rem; }
+.gf-filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gf-filters label { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: #475569; }
+.gf-filters input { border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px 10px; font-family: inherit; background: #fff; color: inherit; }
+.gf-presets { display: inline-flex; background: #f1f5f9; border-radius: 12px; padding: 3px; }
+.gf-presets button { border: 0; background: transparent; padding: 6px 14px; border-radius: 9px; font-family: inherit; font-size: 0.8rem; color: #475569; cursor: pointer; }
+.gf-presets button.on { background: #fff; color: #6d28d9; font-weight: 700; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+.gf-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+.gf-loading { color: #64748b; padding: 40px 0; text-align: center; }
+.gf-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; transition: opacity 0.2s; }
+.gf-kpis.dim { opacity: 0.55; }
+.kpi { background: #fff; border: 1px solid #eef0f7; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.kpi-main { border-color: #ddd6fe; background: linear-gradient(180deg, #faf5ff 0%, #fff 100%); }
+.kpi-label { font-size: 0.78rem; color: #64748b; }
+.kpi-val { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kpi-main .kpi-val { color: #6d28d9; }
+.kpi-sub { font-size: 0.74rem; color: #94a3b8; }
+.gf-card { background: #fff; border: 1px solid #eef0f7; border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; }
+.gf-card h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 800; }
+.gf-card-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.gf-range-stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.8rem; color: #64748b; }
+.gf-range-stats strong { color: #1e1b4b; font-variant-numeric: tabular-nums; }
+.gf-chart { position: relative; height: 320px; }
+.gf-note { margin: 12px 0 0; font-size: 0.78rem; color: #64748b; line-height: 1.7; }
+.gf-table-wrap { overflow-x: auto; max-height: 520px; }
+.gf-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.gf-table th { position: sticky; top: 0; background: #f8fafc; color: #475569; font-weight: 700; text-align: right; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+.gf-table td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; font-variant-numeric: tabular-nums; }
+.gf-table tr.est td { color: #64748b; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+.tag { background: #f1f5f9; color: #64748b; border-radius: 999px; padding: 2px 10px; font-size: 0.72rem; }
+@media (max-width: 992px) { .gf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .gf-kpis { grid-template-columns: 1fr; } .gf-page { padding: 14px; } }
+
+:host-context(body.dark-mode) .gf-page { color: #e2e8f0; }
+:host-context(body.dark-mode) .kpi,
+:host-context(body.dark-mode) .gf-card { background: #1e1b2e; border-color: #2e2a45; }
+:host-context(body.dark-mode) .kpi-main { background: linear-gradient(180deg, #2a1f4a 0%, #1e1b2e 100%); border-color: #4c3d80; }
+:host-context(body.dark-mode) .kpi-main .kpi-val { color: #c4b5fd; }
+:host-context(body.dark-mode) .gf-range-stats strong { color: #e2e8f0; }
+:host-context(body.dark-mode) .gf-table th { background: #26223a; color: #cbd5e1; border-color: #2e2a45; }
+:host-context(body.dark-mode) .gf-table td { border-color: #26223a; }
+:host-context(body.dark-mode) .gf-presets { background: #26223a; }
+:host-context(body.dark-mode) .gf-presets button.on { background: #1e1b2e; color: #c4b5fd; }
+:host-context(body.dark-mode) .gf-filters input { background: #1e1b2e; border-color: #2e2a45; }
+:host-context(body.dark-mode) .tag { background: #26223a; color: #94a3b8; }
+.gf-seg { display: inline-flex; background: #f1f5f9; border-radius: 12px; padding: 3px; }
+.gf-seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 9px; font-family: inherit; font-size: 0.8rem; color: #475569; cursor: pointer; }
+.gf-seg button.on { background: #fff; color: #6d28d9; font-weight: 700; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+.kpi-val small { font-size: 0.75rem; color: #94a3b8; font-weight: 600; }
+.kpi-fee .kpi-val { color: #d97706; }
+.kpi-net { border-color: #bbf7d0; background: linear-gradient(180deg, #f0fdf4 0%, #fff 100%); }
+.kpi-net .kpi-val { color: #15803d; }
+.gf-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 12px; padding: 10px 14px; font-size: 0.82rem; margin-bottom: 18px; }
+.gf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.gf-grid .gf-card { margin-bottom: 18px; }
+.gf-card h2.mt { margin-top: 20px; }
+.gf-table td.zero { color: #94a3b8; }
+.gf-table .empty { text-align: center; color: #94a3b8; padding: 24px; }
+.bar { display: inline-block; width: 70px; height: 6px; background: #f1f5f9; border-radius: 999px; overflow: hidden; vertical-align: middle; margin-left: 6px; }
+.bar span { display: block; height: 100%; background: #7c3aed; border-radius: 999px; }
+@media (max-width: 992px) { .gf-grid { grid-template-columns: 1fr; } }
+:host-context(body.dark-mode) .gf-seg { background: #26223a; }
+:host-context(body.dark-mode) .gf-seg button.on { background: #1e1b2e; color: #c4b5fd; }
+:host-context(body.dark-mode) .kpi-net { background: linear-gradient(180deg, #14301f 0%, #1e1b2e 100%); border-color: #1f5133; }
+:host-context(body.dark-mode) .kpi-net .kpi-val { color: #4ade80; }
+:host-context(body.dark-mode) .gf-warn { background: #2a2210; border-color: #5c4a14; color: #fcd34d; }
+:host-context(body.dark-mode) .bar { background: #26223a; }

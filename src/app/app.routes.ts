@@ -134,6 +134,8 @@ export const routes: Routes = [
       { path: 'adddeal', component: AddDeal, data: { role: 'Deals' } },
       { path: 'deal-details/:id', component: DealDetails, data: { role: 'Deals' } },
       { path: 'deal-orders', component: DealOrders, data: { role: 'Deals' } },
+      { path: 'active-users', loadComponent: () => import('./components/active-users/active-users').then(m => m.ActiveUsers), data: { role: 'dashboard' } },
+      { path: 'gateway-fees', loadComponent: () => import('./components/gateway-fees/gateway-fees').then(m => m.GatewayFees), data: { role: 'Deals' } },
       { path: 'calendar', component: Calendar, data: { role: 'calendar' } },
 
       { path: 'wallet', component: WalletTransactions, data: { role: 'wallet' } },

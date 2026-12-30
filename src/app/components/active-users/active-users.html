@@ -1,0 +1,94 @@
+<div class="au-page" dir="rtl">
+  <header class="au-head">
+    <div>
+      <h1>المستخدمين النشطين</h1>
+      <p>النشط هو اللي فتح التطبيق وهو مسجّل دخول، وينحسب مرة وحدة في اليوم (بتوقيت الرياض).</p>
+    </div>
+    <div class="au-filters">
+      <div class="au-presets">
+        <button type="button" *ngFor="let p of presets" [class.on]="activePreset === p.days" (click)="applyPreset(p.days)">{{ p.label }}</button>
+      </div>
+      <label>من <input type="date" [(ngModel)]="from" (change)="onRangeChange()" /></label>
+      <label>إلى <input type="date" [(ngModel)]="to" (change)="onRangeChange()" /></label>
+    </div>
+  </header>
+
+  <div class="au-error" *ngIf="error">{{ error }}</div>
+  <div class="au-loading" *ngIf="loading && !data">جاري التحميل...</div>
+
+  <ng-container *ngIf="data">
+    <section class="au-kpis" [class.dim]="loading">
+      <div class="kpi kpi-main">
+        <span class="kpi-label">نشطين اليوم</span>
+        <span class="kpi-val">{{ data.today.total | number }}</span>
+        <span class="kpi-sub">{{ share(data.today.total, data.total_users.total) }}% من المسجّلين</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">آخر 7 أيام</span>
+        <span class="kpi-val">{{ data.last_7_days.total | number }}</span>
+        <span class="kpi-sub">{{ share(data.last_7_days.total, data.total_users.total) }}% من المسجّلين</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">آخر 30 يوم</span>
+        <span class="kpi-val">{{ data.last_30_days.total | number }}</span>
+        <span class="kpi-sub">{{ share(data.last_30_days.total, data.total_users.total) }}% من المسجّلين</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">كل المسجّلين</span>
+        <span class="kpi-val">{{ data.total_users.total | number }}</span>
+        <span class="kpi-sub">{{ data.total_users.merchant | number }} تاجر · {{ data.total_users.governmental | number }} جهة حكومية</span>
+      </div>
+    </section>
+
+    <section class="au-card">
+      <div class="au-card-head">
+        <h2>النشطين يوم بيوم</h2>
+        <div class="au-range-stats">
+          <span>في الفترة: <strong>{{ data.range.total | number }}</strong> مستخدم مختلف</span>
+          <span>المتوسط اليومي: <strong>{{ averagePerDay | number }}</strong></span>
+          <span *ngIf="peakDay">أعلى يوم: <strong>{{ peakDay.active | number }}</strong> ({{ peakDay.date }})</span>
+        </div>
+      </div>
+      <div class="au-chart">
+        <canvas baseChart [data]="chartData" [options]="chartOptions" type="bar"></canvas>
+      </div>
+      <p class="au-note" *ngIf="hasEstimated">
+        الأعمدة الفاتحة تقدير من النشاط (منشور، تعليق، لايك، مشاهدة، رسالة، شراء) قبل بدء العدّ الحقيقي
+        <ng-container *ngIf="data.tracking_started_on">في {{ data.tracking_started_on }}</ng-container>.
+        اللي فتح وتفرّج بس ما ينحسب فيها، فالرقم الحقيقي أكبر.
+      </p>
+    </section>
+
+    <section class="au-card">
+      <h2>التفاصيل اليومية</h2>
+      <div class="au-table-wrap">
+        <table class="au-table">
+          <thead>
+            <tr>
+              <th>اليوم</th>
+              <th>النشطين</th>
+              <th>جدد</th>
+              <th>رجعوا</th>
+              <th>مستخدمين</th>
+              <th>تجار</th>
+              <th>جهات حكومية</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of dailyDesc" [class.est]="d.estimated">
+              <td class="mono">{{ d.date }}</td>
+              <td><strong>{{ d.active | number }}</strong></td>
+              <td>{{ d.new_users | number }}</td>
+              <td>{{ d.returning | number }}</td>
+              <td>{{ d.users | number }}</td>
+              <td>{{ d.merchants | number }}</td>
+              <td>{{ d.governmentals | number }}</td>
+              <td><span class="tag" *ngIf="d.estimated">تقدير</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+</div>

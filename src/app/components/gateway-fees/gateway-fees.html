@@ -1,0 +1,132 @@
+<div class="gf-page" dir="rtl">
+  <header class="gf-head">
+    <div>
+      <h1>عمولة البوابة</h1>
+      <p *ngIf="data">
+        البوابة تاخذ {{ data.fee_rule.percent }}% + {{ data.fee_rule.fixed | number:'1.2-2' }} ريال على Visa وMastercard بالبطاقة.
+        مدى وApple Pay بدون عمولة.
+      </p>
+    </div>
+    <div class="gf-filters">
+      <div class="gf-seg">
+        <button type="button" *ngFor="let p of presets" [class.on]="activePreset === p.key" (click)="applyPreset(p.key)">{{ p.label }}</button>
+      </div>
+      <label>من <input type="date" [(ngModel)]="from" (change)="onRangeChange()" /></label>
+      <label>إلى <input type="date" [(ngModel)]="to" (change)="onRangeChange()" /></label>
+      <div class="gf-seg">
+        <button type="button" [class.on]="group === 'day'" (click)="setGroup('day')">يومي</button>
+        <button type="button" [class.on]="group === 'month'" (click)="setGroup('month')">شهري</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="gf-error" *ngIf="error">{{ error }}</div>
+  <div class="gf-loading" *ngIf="loading && !data">جاري التحميل...</div>
+
+  <ng-container *ngIf="data">
+    <section class="gf-kpis" [class.dim]="loading">
+      <div class="kpi">
+        <span class="kpi-label">المدفوع أونلاين</span>
+        <span class="kpi-val">{{ data.totals.amount | number:'1.2-2' }} <small>SAR</small></span>
+        <span class="kpi-sub">{{ data.totals.count | number }} دفعة</span>
+      </div>
+      <div class="kpi kpi-fee">
+        <span class="kpi-label">عمولة البوابة</span>
+        <span class="kpi-val">{{ data.totals.fees | number:'1.2-2' }} <small>SAR</small></span>
+        <span class="kpi-sub">{{ data.totals.fee_percent }}% من المدفوع</span>
+      </div>
+      <div class="kpi kpi-net">
+        <span class="kpi-label">الصافي بعد العمولة</span>
+        <span class="kpi-val">{{ data.totals.net | number:'1.2-2' }} <small>SAR</small></span>
+        <span class="kpi-sub">المستحق من البوابة</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">المسترجع</span>
+        <span class="kpi-val">{{ data.refunded.amount | number:'1.2-2' }} <small>SAR</small></span>
+        <span class="kpi-sub">{{ data.refunded.count | number }} دفعة، بدون عمولة</span>
+      </div>
+    </section>
+
+    <div class="gf-warn" *ngIf="data.totals.fee_unknown_count > 0">
+      {{ data.totals.fee_unknown_count }} دفعة لسا ما انحسبت عمولتها، لأن نوع البطاقة ما وصل من البوابة.
+    </div>
+
+    <section class="gf-card">
+      <h2>{{ group === 'month' ? 'شهر بشهر' : 'يوم بيوم' }}</h2>
+      <div class="gf-chart">
+        <canvas baseChart [data]="chartData" [options]="chartOptions" type="bar"></canvas>
+      </div>
+    </section>
+
+    <div class="gf-grid">
+      <section class="gf-card">
+        <h2>حسب نوع البطاقة</h2>
+        <table class="gf-table">
+          <thead><tr><th>النوع</th><th>الدفعات</th><th>المدفوع</th><th>العمولة</th><th>النسبة</th><th>من المدفوع</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of rows(data.by_brand, brandLabels)">
+              <td><strong>{{ r.label }}</strong></td>
+              <td>{{ r.v.count | number }}</td>
+              <td>{{ r.v.amount | number:'1.2-2' }}</td>
+              <td [class.zero]="!r.v.fees">{{ r.v.fees | number:'1.2-2' }}</td>
+              <td>{{ r.v.fee_percent }}%</td>
+              <td>
+                <div class="bar"><span [style.width.%]="share(r.v.amount, data.totals.amount)"></span></div>
+                <small>{{ share(r.v.amount, data.totals.amount) }}%</small>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="gf-card">
+        <h2>حسب نوع الدفعة</h2>
+        <table class="gf-table">
+          <thead><tr><th>النوع</th><th>الدفعات</th><th>المدفوع</th><th>العمولة</th><th>الصافي</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of rows(data.by_type, typeLabels)">
+              <td><strong>{{ r.label }}</strong></td>
+              <td>{{ r.v.count | number }}</td>
+              <td>{{ r.v.amount | number:'1.2-2' }}</td>
+              <td>{{ r.v.fees | number:'1.2-2' }}</td>
+              <td>{{ r.v.net | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2 class="mt">حسب طريقة الدفع</h2>
+        <table class="gf-table">
+          <thead><tr><th>الطريقة</th><th>الدفعات</th><th>المدفوع</th><th>العمولة</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let r of rows(data.by_method, methodLabels)">
+              <td><strong>{{ r.label }}</strong></td>
+              <td>{{ r.v.count | number }}</td>
+              <td>{{ r.v.amount | number:'1.2-2' }}</td>
+              <td>{{ r.v.fees | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="gf-card">
+      <h2>{{ group === 'month' ? 'التفاصيل الشهرية' : 'التفاصيل اليومية' }}</h2>
+      <div class="gf-table-wrap">
+        <table class="gf-table">
+          <thead><tr><th>الفترة</th><th>الدفعات</th><th>المدفوع</th><th>العمولة</th><th>النسبة</th><th>الصافي</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let s of data.series.slice().reverse()">
+              <td class="mono">{{ s.period }}</td>
+              <td>{{ s.count | number }}</td>
+              <td>{{ s.amount | number:'1.2-2' }}</td>
+              <td>{{ s.fees | number:'1.2-2' }}</td>
+              <td>{{ s.fee_percent }}%</td>
+              <td>{{ s.net | number:'1.2-2' }}</td>
+            </tr>
+            <tr *ngIf="!data.series.length"><td colspan="6" class="empty">ما فيه دفعات في هذي الفترة</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+</div>

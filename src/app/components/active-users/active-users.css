@@ -1,0 +1,50 @@
+:host { display: block; }
+.au-page { padding: 24px; font-family: 'Cairo', sans-serif; color: #1e1b4b; }
+.au-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.au-head h1 { margin: 0 0 4px; font-size: 1.4rem; font-weight: 800; }
+.au-head p { margin: 0; color: #64748b; font-size: 0.85rem; }
+.au-filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.au-filters label { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: #475569; }
+.au-filters input { border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px 10px; font-family: inherit; background: #fff; color: inherit; }
+.au-presets { display: inline-flex; background: #f1f5f9; border-radius: 12px; padding: 3px; }
+.au-presets button { border: 0; background: transparent; padding: 6px 14px; border-radius: 9px; font-family: inherit; font-size: 0.8rem; color: #475569; cursor: pointer; }
+.au-presets button.on { background: #fff; color: #6d28d9; font-weight: 700; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+.au-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+.au-loading { color: #64748b; padding: 40px 0; text-align: center; }
+.au-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; transition: opacity 0.2s; }
+.au-kpis.dim { opacity: 0.55; }
+.kpi { background: #fff; border: 1px solid #eef0f7; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.kpi-main { border-color: #ddd6fe; background: linear-gradient(180deg, #faf5ff 0%, #fff 100%); }
+.kpi-label { font-size: 0.78rem; color: #64748b; }
+.kpi-val { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kpi-main .kpi-val { color: #6d28d9; }
+.kpi-sub { font-size: 0.74rem; color: #94a3b8; }
+.au-card { background: #fff; border: 1px solid #eef0f7; border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; }
+.au-card h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 800; }
+.au-card-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.au-range-stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.8rem; color: #64748b; }
+.au-range-stats strong { color: #1e1b4b; font-variant-numeric: tabular-nums; }
+.au-chart { position: relative; height: 320px; }
+.au-note { margin: 12px 0 0; font-size: 0.78rem; color: #64748b; line-height: 1.7; }
+.au-table-wrap { overflow-x: auto; max-height: 520px; }
+.au-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.au-table th { position: sticky; top: 0; background: #f8fafc; color: #475569; font-weight: 700; text-align: right; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+.au-table td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; font-variant-numeric: tabular-nums; }
+.au-table tr.est td { color: #64748b; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+.tag { background: #f1f5f9; color: #64748b; border-radius: 999px; padding: 2px 10px; font-size: 0.72rem; }
+@media (max-width: 992px) { .au-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .au-kpis { grid-template-columns: 1fr; } .au-page { padding: 14px; } }
+
+:host-context(body.dark-mode) .au-page { color: #e2e8f0; }
+:host-context(body.dark-mode) .kpi,
+:host-context(body.dark-mode) .au-card { background: #1e1b2e; border-color: #2e2a45; }
+:host-context(body.dark-mode) .kpi-main { background: linear-gradient(180deg, #2a1f4a 0%, #1e1b2e 100%); border-color: #4c3d80; }
+:host-context(body.dark-mode) .kpi-main .kpi-val { color: #c4b5fd; }
+:host-context(body.dark-mode) .au-range-stats strong { color: #e2e8f0; }
+:host-context(body.dark-mode) .au-table th { background: #26223a; color: #cbd5e1; border-color: #2e2a45; }
+:host-context(body.dark-mode) .au-table td { border-color: #26223a; }
+:host-context(body.dark-mode) .au-presets { background: #26223a; }
+:host-context(body.dark-mode) .au-presets button.on { background: #1e1b2e; color: #c4b5fd; }
+:host-context(body.dark-mode) .au-filters input { background: #1e1b2e; border-color: #2e2a45; }
+:host-context(body.dark-mode) .tag { background: #26223a; color: #94a3b8; }

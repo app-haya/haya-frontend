@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, BehaviorSubject } from 'rxjs';
 
 @Injectable({
@@ -13,7 +13,8 @@ export class DashboardService {
   constructor(private http: HttpClient) { }
 
   getAll(): Observable<any> {
-    return this.http.get(`${this.apiUrl}/dashcount`);
+    const headers = new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('admin_token')}` });
+    return this.http.get(`${this.apiUrl}/dashcount`, { headers });
   }
 
   triggerRefresh(): void {

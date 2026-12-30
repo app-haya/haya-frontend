@@ -28,6 +28,7 @@ export class Sidebar implements OnInit {
 
   allMenu: any[] = [
     { name: 'Dashboard', icon: 'bi bi-house-door', path: '/admin/dashboardcount', perm: 'dashboard' },
+    { name: 'Active Users', icon: 'bi bi-activity', path: '/admin/active-users', perm: 'dashboard' },
     { name: 'Admins', icon: 'bi bi-person-gear', path: '/admin/admins', perm: 'admins' },
     { name: 'Users', icon: 'bi bi-people', path: '/admin/users', perm: 'users' },
     { name: 'Merchants', icon: 'bi bi-shop', path: '/admin/merchants', perm: 'merchants' },
@@ -57,6 +58,7 @@ export class Sidebar implements OnInit {
       children: [
         { name: 'Deals List', path: '/admin/deals', icon: 'bi bi-list-task' },
         { name: 'Deal Orders', path: '/admin/deal-orders', icon: 'bi bi-cart-check' },
+        { name: 'Gateway Fees', path: '/admin/gateway-fees', icon: 'bi bi-bank' },
       ],
     },
 
