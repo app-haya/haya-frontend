@@ -375,23 +375,25 @@ export class DealOrders implements OnInit {
     return (price * this.getOrderTaxRate(order)) / 100;
   }
 
+  /** Haya's 2.5%, taken from the seller. None when the payment was refunded to the buyer. */
   getOrderCommissionAmount(order: any): number {
+    const payment = order?.edfapay_payment;
+    if (payment && payment.status !== 'paid') return 0;
     const price = Number(order?.total_price) || 0;
     return price * 0.025;
   }
 
   /**
    * What the seller is owed for an order: what the gateway paid us after its
-   * fee. Nothing when the payment was refunded to the buyer; the full price
-   * when there is no online payment at all. Haya's commission is shown for
-   * information only and is not taken off.
+   * fee, minus Haya's 2.5%. Nothing when the payment was refunded to the
+   * buyer; the price minus the commission when there was no online payment.
    */
   getOrderSellerNetAmount(order: any): number {
     const price = Number(order?.total_price) || 0;
     const payment = order?.edfapay_payment;
-    if (!payment) return price;
-    if (payment.status !== 'paid') return 0;
-    return Math.max(0, (Number(payment.amount) || 0) - this.getGatewayFee(order));
+    if (payment && payment.status !== 'paid') return 0;
+    const received = payment ? (Number(payment.amount) || 0) - this.getGatewayFee(order) : price;
+    return Math.max(0, received - this.getOrderCommissionAmount(order));
   }
 
   /** Gateway fees for the report: the server total, or the rows when a seller is picked. */
@@ -430,7 +432,7 @@ export class DealOrders implements OnInit {
   }
 
   getTotalSellerNet(): number {
-    return this.serverTotal('gateway_net') ?? this.displayedOrders.reduce((acc, o) => acc + this.getOrderSellerNetAmount(o), 0);
+    return this.serverTotal('seller_net') ?? this.displayedOrders.reduce((acc, o) => acc + this.getOrderSellerNetAmount(o), 0);
   }
 
   /**
@@ -615,14 +617,14 @@ export class DealOrders implements OnInit {
 
     ws.mergeCells('J3:L3');
     const kpiHaya = ws.getCell('J3');
-    kpiHaya.value = `عمولة منصة هيا (2.5%، للعلم): ${totalHaya.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
+    kpiHaya.value = `عمولة منصة هيا (2.5%): ${totalHaya.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
     kpiHaya.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF7C3AED' } };
     kpiHaya.alignment = { vertical: 'middle', horizontal: 'center' };
     kpiHaya.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF5FF' } };
 
     ws.mergeCells('M3:Q3');
     const kpiNet = ws.getCell('M3');
-    kpiNet.value = `صافي مستحقات البائعين (بعد رسوم البوابة): ${totalNet.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
+    kpiNet.value = `صافي مستحقات البائعين (بعد رسوم البوابة وعمولة هيا): ${totalNet.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
     kpiNet.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF15803D' } };
     kpiNet.alignment = { vertical: 'middle', horizontal: 'center' };
     kpiNet.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDF4' } };
@@ -1437,7 +1439,7 @@ export class DealOrders implements OnInit {
           <div class="kpi-card kpi-haya">
             <span class="kpi-title">إيرادات منصة هيا (2.5%)</span>
             <span class="kpi-value">${totalHaya} <small>SAR</small></span>
-            <span class="kpi-sub">للعلم، ما تنخصم من البائع</span>
+            <span class="kpi-sub">تنخصم من البائع</span>
           </div>
 
           <div class="kpi-card kpi-tax">
@@ -1449,7 +1451,7 @@ export class DealOrders implements OnInit {
           <div class="kpi-card kpi-net">
             <span class="kpi-title">صافي مستحقات البائعين</span>
             <span class="kpi-value val-emerald">${totalNet} <small>SAR</small></span>
-            <span class="kpi-sub">بعد رسوم البوابة، بدون المسترجع</span>
+            <span class="kpi-sub">بعد رسوم البوابة وعمولة هيا</span>
           </div>
         </div>
 
@@ -1461,7 +1463,7 @@ export class DealOrders implements OnInit {
               <th>التاجر / البائع</th>
               <th>المشتري</th>
               <th style="text-align: left;">قيمة الطلب</th>
-              <th style="text-align: left;">عمولة هيا (2.5%، للعلم)</th>
+              <th style="text-align: left;">عمولة هيا (2.5%)</th>
               <th style="text-align: left;">رسوم البوابة</th>
               <th style="text-align: left;">الضريبة</th>
               <th style="text-align: left;">صافي البائع</th>

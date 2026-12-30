@@ -154,7 +154,7 @@
       <div class="ms-body">
         <span class="ms-label">{{ 'صافي مستحقات البائعين' }}</span>
         <span class="ms-val val-green">{{ getTotalSellerNet() | number:'1.2-2' }} <small>SAR</small></span>
-        <span class="ms-sub">{{ 'بعد رسوم البوابة، من' }} {{ getTotalGatewayPaid() | number:'1.2-2' }} {{ 'مدفوعة أونلاين' }}</span>
+        <span class="ms-sub">{{ 'بعد رسوم البوابة وعمولة هيا' }}</span>
       </div>
     </div>
     <div class="ms-card ms-card-net" *ngIf="getTotalPaidOnDelivery() > 0">
