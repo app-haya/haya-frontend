@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { firstValueFrom } from 'rxjs';
 import { DealService } from '../../services/deal.service';
 import { NotificationService } from '../../services/notification.service';
 import { DashboardService } from '../../services/dashboard.service';
@@ -384,21 +385,71 @@ export class DealOrders implements OnInit {
     return Math.max(0, price - this.getOrderTaxAmount(order) - this.getOrderCommissionAmount(order));
   }
 
-  // Monthly Stats
+  // Monthly Stats: the server's totals over every matching order, not just
+  // the loaded page (which holds at most 100). The page sum is only a
+  // fallback when the server has not sent the total (older backend), or
+  // when a seller is picked in the browser.
+  private serverTotal(key: string): number | null {
+    if (this.selectedSellerId || !this.summary || this.summary[key] === undefined || this.summary[key] === null) {
+      return null;
+    }
+    return Number(this.summary[key]) || 0;
+  }
+
+  getTotalOrdersCount(): number {
+    return this.serverTotal('orders_count') ?? this.displayedOrders.length;
+  }
+
   getTotalSales(): number {
-    return this.displayedOrders.reduce((acc, o) => acc + (Number(o.total_price) || 0), 0);
+    return this.serverTotal('total_sales') ?? this.displayedOrders.reduce((acc, o) => acc + (Number(o.total_price) || 0), 0);
   }
 
   getTotalHayaCommission(): number {
-    return this.displayedOrders.reduce((acc, o) => acc + this.getOrderCommissionAmount(o), 0);
+    return this.serverTotal('haya_commission') ?? this.displayedOrders.reduce((acc, o) => acc + this.getOrderCommissionAmount(o), 0);
   }
 
   getTotalTax(): number {
-    return this.displayedOrders.reduce((acc, o) => acc + this.getOrderTaxAmount(o), 0);
+    return this.serverTotal('vat') ?? this.displayedOrders.reduce((acc, o) => acc + this.getOrderTaxAmount(o), 0);
   }
 
   getTotalSellerNet(): number {
-    return this.displayedOrders.reduce((acc, o) => acc + this.getOrderSellerNetAmount(o), 0);
+    return this.serverTotal('seller_net') ?? this.displayedOrders.reduce((acc, o) => acc + this.getOrderSellerNetAmount(o), 0);
+  }
+
+  /**
+   * Run an export over every order matching the filters, not just the loaded
+   * page: fetch them all (up to 2000) and swap them in while the report is
+   * built. The table goes back to the page afterwards.
+   */
+  private async withAllOrders(build: () => void | Promise<void>): Promise<boolean> {
+    const pageOrders = this.displayedOrders;
+    const total = this.total || pageOrders.length;
+    if (this.selectedSellerId || total <= pageOrders.length) {
+      await build();
+      return true;
+    }
+    try {
+      this.notification.success('جاري تجهيز كل الطلبات للتقرير...');
+      const res: any = await firstValueFrom(this.dealService.getAllDealOrders(
+        1,
+        this.orderStatusFilter,
+        this.searchTerm,
+        this.selectedMonth > 0 ? this.selectedMonth : undefined,
+        this.selectedYear,
+        2000,
+        this.paymentStatusFilter,
+        this.paymentMethodFilter
+      ));
+      const all: any[] = res?.data?.data ?? res?.data ?? [];
+      this.displayedOrders = all;
+      await build();
+      return true;
+    } catch {
+      this.notification.error('تعذر تحميل كل الطلبات للتقرير');
+      return false;
+    } finally {
+      this.displayedOrders = pageOrders;
+    }
   }
 
   getSelectedMonthLabel(): string {
@@ -466,6 +517,10 @@ export class DealOrders implements OnInit {
 
   // Export to Real Styled Microsoft Excel (.xlsx Workbook) with Visual Identity
   async exportToExcel(): Promise<void> {
+    await this.withAllOrders(() => this.buildExcel());
+  }
+
+  private async buildExcel(): Promise<void> {
     if (!this.displayedOrders || this.displayedOrders.length === 0) {
       this.notification.error('لا توجد طلبات لتصديرها في هذا الشهر');
       return;
@@ -833,7 +888,17 @@ export class DealOrders implements OnInit {
 
   // Print or Download PDF (Isolated clean report without dashboard layout)
   printOrDownloadPdf(): void {
+    // window.open must run in the click itself or the popup is blocked, so
+    // open it now and fill it once every order has been fetched.
+    const win = window.open('', '_blank', 'width=1200,height=900');
+    this.withAllOrders(() => this.buildPdf(win)).then(ok => {
+      if (!ok) win?.close();
+    });
+  }
+
+  private buildPdf(preopened: Window | null): void {
     if (!this.displayedOrders || this.displayedOrders.length === 0) {
+      preopened?.close();
       this.notification.error('لا توجد طلبات لطباعتها أو حفظها كـ PDF');
       return;
     }
@@ -1447,7 +1512,7 @@ export class DealOrders implements OnInit {
       </html>
     `;
 
-    const printWindow = window.open('', '_blank', 'width=1200,height=900');
+    const printWindow = preopened && !preopened.closed ? preopened : null;
     if (printWindow) {
       printWindow.document.open();
       printWindow.document.write(printHtml);
