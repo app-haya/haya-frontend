@@ -581,7 +581,7 @@ export class DealOrders implements OnInit {
     const infoCell = ws.getCell('A2');
     const sellerTag = selectedSeller ? `التاجر: ${selectedSeller.name} (${selectedSeller.type === 'business' ? 'حساب تجاري' : 'حساب شخصي'})   |   ` : '';
     const gregorianPeriod = this.getGregorianPeriodFormatted();
-    infoCell.value = `${sellerTag}الفترة المحددة: ${monthLabel} (${year}) [التاريخ الميلادي: ${gregorianPeriod}]   |   إجمالي عدد الطلبات: ${totalOrders} طلب   |   تاريخ الإصدار: ${new Date().toLocaleString('ar-SA')}   |   العملة: ريال سعودي (SAR)`;
+    infoCell.value = `${sellerTag}الفترة المحددة: ${monthLabel} (${year}) [التاريخ الميلادي: ${gregorianPeriod}]   |   إجمالي عدد الطلبات: ${totalOrders} طلب   |   تاريخ الإصدار: ${new Date().toLocaleString('ar-SA-u-ca-gregory-nu-latn')}   |   العملة: ريال سعودي (SAR)`;
     infoCell.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF4A1D6D' } };
     infoCell.alignment = { vertical: 'middle', horizontal: 'center' };
     infoCell.fill = {
@@ -704,7 +704,7 @@ export class DealOrders implements OnInit {
         ? ` — مدفوع ${this.getPaidOnline(order).toFixed(2)} والباقي ${this.getRemaining(order).toFixed(2)}`
         : '') + (this.getPaymentMethodLabel(order) ? ` (${this.getPaymentMethodLabel(order)})` : '');
       const orderStatus = order.status || '—';
-      const dateStr = order.created_at ? new Date(order.created_at).toLocaleString('ar-SA') : '—';
+      const dateStr = order.created_at ? new Date(order.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn') : '—';
 
       const row = ws.addRow([
         idx + 1,
@@ -930,7 +930,7 @@ export class DealOrders implements OnInit {
     const totalHaya = this.getTotalHayaCommission().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const totalNet = this.getTotalSellerNet().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const totalGateway = this.getReportGatewayFees().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const printDateStr = new Date().toLocaleString('ar-SA', {
+    const printDateStr = new Date().toLocaleString('ar-SA-u-ca-gregory-nu-latn', {
       year: 'numeric',
       month: 'numeric',
       day: 'numeric',
@@ -958,7 +958,7 @@ export class DealOrders implements OnInit {
         ? `<br><small>مدفوع ${this.getPaidOnline(o).toFixed(2)} · الباقي ${this.getRemaining(o).toFixed(2)}</small>`
         : '') + (this.getPaymentMethodLabel(o) ? `<br><small>${this.getPaymentMethodLabel(o)}</small>` : '');
       const orderStatus = o.status || '—';
-      const dateStr = o.created_at ? new Date(o.created_at).toLocaleString('ar-SA', {
+      const dateStr = o.created_at ? new Date(o.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn', {
         year: 'numeric',
         month: 'numeric',
         day: 'numeric',
