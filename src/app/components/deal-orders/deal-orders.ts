@@ -380,9 +380,26 @@ export class DealOrders implements OnInit {
     return price * 0.025;
   }
 
+  /**
+   * What the seller is owed for an order: what the gateway paid us after its
+   * fee. Nothing when the payment was refunded to the buyer; the full price
+   * when there is no online payment at all. Haya's commission is shown for
+   * information only and is not taken off.
+   */
   getOrderSellerNetAmount(order: any): number {
     const price = Number(order?.total_price) || 0;
-    return Math.max(0, price - this.getOrderTaxAmount(order) - this.getOrderCommissionAmount(order));
+    const payment = order?.edfapay_payment;
+    if (!payment) return price;
+    if (payment.status !== 'paid') return 0;
+    return Math.max(0, (Number(payment.amount) || 0) - this.getGatewayFee(order));
+  }
+
+  /** Gateway fees for the report: the server total, or the rows when a seller is picked. */
+  getReportGatewayFees(): number {
+    if (!this.selectedSellerId && this.summary?.gateway_fees !== undefined) {
+      return Number(this.summary.gateway_fees) || 0;
+    }
+    return this.displayedOrders.reduce((acc, o) => acc + this.getGatewayFee(o), 0);
   }
 
   // Monthly Stats: the server's totals over every matching order, not just
@@ -413,7 +430,7 @@ export class DealOrders implements OnInit {
   }
 
   getTotalSellerNet(): number {
-    return this.serverTotal('seller_net') ?? this.displayedOrders.reduce((acc, o) => acc + this.getOrderSellerNetAmount(o), 0);
+    return this.serverTotal('gateway_net') ?? this.displayedOrders.reduce((acc, o) => acc + this.getOrderSellerNetAmount(o), 0);
   }
 
   /**
@@ -591,21 +608,21 @@ export class DealOrders implements OnInit {
 
     ws.mergeCells('G3:I3');
     const kpiTax = ws.getCell('G3');
-    kpiTax.value = `ضريبة القيمة المضافة: ${totalTax.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
+    kpiTax.value = `رسوم البوابة: ${this.getReportGatewayFees().toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR  |  الضريبة: ${totalTax.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
     kpiTax.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FFB45309' } };
     kpiTax.alignment = { vertical: 'middle', horizontal: 'center' };
     kpiTax.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
 
     ws.mergeCells('J3:L3');
     const kpiHaya = ws.getCell('J3');
-    kpiHaya.value = `عمولة منصة هيا (2.5%): ${totalHaya.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
+    kpiHaya.value = `عمولة منصة هيا (2.5%، للعلم): ${totalHaya.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
     kpiHaya.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF7C3AED' } };
     kpiHaya.alignment = { vertical: 'middle', horizontal: 'center' };
     kpiHaya.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF5FF' } };
 
     ws.mergeCells('M3:Q3');
     const kpiNet = ws.getCell('M3');
-    kpiNet.value = `صافي مستحقات البائعين: ${totalNet.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
+    kpiNet.value = `صافي مستحقات البائعين (بعد رسوم البوابة): ${totalNet.toLocaleString('en-US', { minimumFractionDigits: 2 })} SAR`;
     kpiNet.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF15803D' } };
     kpiNet.alignment = { vertical: 'middle', horizontal: 'center' };
     kpiNet.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDF4' } };
@@ -638,7 +655,7 @@ export class DealOrders implements OnInit {
       'الكمية',
       'إجمالي القيمة (SAR)',
       'عمولة هيا 2.5% (SAR)',
-      'نسبة الضريبة',
+      'رسوم البوابة (SAR)',
       'مبلغ الضريبة (SAR)',
       'صافي البائع (SAR)',
       'حالة السداد',
@@ -679,7 +696,7 @@ export class DealOrders implements OnInit {
       const buyerPhone = order.user?.phone || '—';
       const qty = order.quantity || 1;
       const price = Number(order.total_price || 0);
-      const taxRate = this.getOrderTaxRate(order) + '%';
+      const gatewayFee = Number(this.getGatewayFee(order).toFixed(2));
       const taxAmount = Number(this.getOrderTaxAmount(order).toFixed(2));
       const hayaAmount = Number(this.getOrderCommissionAmount(order).toFixed(2));
       const netAmount = Number(this.getOrderSellerNetAmount(order).toFixed(2));
@@ -701,7 +718,7 @@ export class DealOrders implements OnInit {
         qty,
         price,
         hayaAmount,
-        taxRate,
+        gatewayFee,
         taxAmount,
         netAmount,
         payStatus,
@@ -728,9 +745,9 @@ export class DealOrders implements OnInit {
         };
 
         // Alignments & formats
-        if (colNumber === 1 || colNumber === 2 || colNumber === 9 || colNumber === 12 || colNumber === 15 || colNumber === 16 || colNumber === 17) {
+        if (colNumber === 1 || colNumber === 2 || colNumber === 9 || colNumber === 15 || colNumber === 16 || colNumber === 17) {
           cell.alignment = { vertical: 'middle', horizontal: 'center' };
-        } else if (colNumber === 10 || colNumber === 11 || colNumber === 13 || colNumber === 14) {
+        } else if (colNumber === 10 || colNumber === 11 || colNumber === 12 || colNumber === 13 || colNumber === 14) {
           cell.alignment = { vertical: 'middle', horizontal: 'left' };
           cell.numFmt = '#,##0.00 "SAR"';
           cell.font = { name: 'Arial', size: 10, bold: true };
@@ -787,10 +804,11 @@ export class DealOrders implements OnInit {
     totalHayaCell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFC084FC' } };
     totalHayaCell.alignment = { vertical: 'middle', horizontal: 'left' };
 
-    const emptyTaxRateCell = ws.getCell(`L${totalRowIndex}`);
-    emptyTaxRateCell.value = '—';
-    emptyTaxRateCell.font = { name: 'Arial', size: 10, color: { argb: 'FF94A3B8' } };
-    emptyTaxRateCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    const totalGatewayCell = ws.getCell(`L${totalRowIndex}`);
+    totalGatewayCell.value = Number(this.getReportGatewayFees().toFixed(2));
+    totalGatewayCell.numFmt = '#,##0.00 "SAR"';
+    totalGatewayCell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFDBA74' } };
+    totalGatewayCell.alignment = { vertical: 'middle', horizontal: 'left' };
 
     const totalTaxCell = ws.getCell(`M${totalRowIndex}`);
     totalTaxCell.value = totalTax;
@@ -838,7 +856,7 @@ export class DealOrders implements OnInit {
       { width: 10 }, // I: الكمية
       { width: 18 }, // J: إجمالي القيمة
       { width: 22 }, // K: عمولة هيا
-      { width: 14 }, // L: نسبة الضريبة
+      { width: 18 }, // L: رسوم البوابة
       { width: 18 }, // M: مبلغ الضريبة
       { width: 22 }, // N: صافي البائع
       { width: 14 }, // O: حالة السداد
@@ -911,6 +929,7 @@ export class DealOrders implements OnInit {
     const totalTax = this.getTotalTax().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const totalHaya = this.getTotalHayaCommission().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const totalNet = this.getTotalSellerNet().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const totalGateway = this.getReportGatewayFees().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const printDateStr = new Date().toLocaleString('ar-SA', {
       year: 'numeric',
       month: 'numeric',
@@ -931,6 +950,7 @@ export class DealOrders implements OnInit {
       const taxAmount = this.getOrderTaxAmount(o).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const taxText = isBiz ? `${taxAmount} (${taxRate}%)` : 'معفى (0%)';
       const hayaAmount = this.getOrderCommissionAmount(o).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const gatewayAmount = this.getGatewayFee(o).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const netAmount = this.getOrderSellerNetAmount(o).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const isPaid = o.payment_status === 'paid';
       const payBadgeClass = isPaid ? 'badge-paid' : 'badge-unpaid';
@@ -962,6 +982,7 @@ export class DealOrders implements OnInit {
           </td>
           <td style="text-align: left;" class="num-col"><strong>${price}</strong></td>
           <td style="text-align: left; color: #7c3aed;" class="num-col">${hayaAmount}</td>
+          <td style="text-align: left; color: #c2410c;" class="num-col">${gatewayAmount}</td>
           <td style="text-align: left; color: ${isBiz ? '#b45309' : '#059669'};" class="num-col">${taxText}</td>
           <td style="text-align: left; color: #047857;" class="num-col"><strong>${netAmount}</strong></td>
           <td style="text-align: center;"><span class="${payBadgeClass}">${payStatus}</span></td>
@@ -1094,7 +1115,7 @@ export class DealOrders implements OnInit {
           }
           .kpi-grid {
             display: grid;
-            grid-template-columns: repeat(5, 1fr);
+            grid-template-columns: repeat(6, 1fr);
             gap: 10px;
             margin-bottom: 14px;
           }
@@ -1416,13 +1437,19 @@ export class DealOrders implements OnInit {
           <div class="kpi-card kpi-haya">
             <span class="kpi-title">إيرادات منصة هيا (2.5%)</span>
             <span class="kpi-value">${totalHaya} <small>SAR</small></span>
-            <span class="kpi-sub">عمولة المنصة المحتسبة</span>
+            <span class="kpi-sub">للعلم، ما تنخصم من البائع</span>
+          </div>
+
+          <div class="kpi-card kpi-tax">
+            <span class="kpi-title">رسوم البوابة</span>
+            <span class="kpi-value">${totalGateway} <small>SAR</small></span>
+            <span class="kpi-sub">1.95% + نص ريال على Visa وMastercard</span>
           </div>
 
           <div class="kpi-card kpi-net">
             <span class="kpi-title">صافي مستحقات البائعين</span>
             <span class="kpi-value val-emerald">${totalNet} <small>SAR</small></span>
-            <span class="kpi-sub">المبالغ المستحقة للتحويل</span>
+            <span class="kpi-sub">بعد رسوم البوابة، بدون المسترجع</span>
           </div>
         </div>
 
@@ -1434,7 +1461,8 @@ export class DealOrders implements OnInit {
               <th>التاجر / البائع</th>
               <th>المشتري</th>
               <th style="text-align: left;">قيمة الطلب</th>
-              <th style="text-align: left;">عمولة هيا (2.5%)</th>
+              <th style="text-align: left;">عمولة هيا (2.5%، للعلم)</th>
+              <th style="text-align: left;">رسوم البوابة</th>
               <th style="text-align: left;">الضريبة</th>
               <th style="text-align: left;">صافي البائع</th>
               <th style="text-align: center;">حالة السداد</th>
@@ -1452,6 +1480,7 @@ export class DealOrders implements OnInit {
               </td>
               <td style="text-align: left; font-weight: 800;">${totalSales} SAR</td>
               <td style="text-align: left; font-weight: 800; color: #c084fc;">${totalHaya} SAR</td>
+              <td style="text-align: left; font-weight: 800; color: #fdba74;">${totalGateway} SAR</td>
               <td style="text-align: left; font-weight: 800; color: #fbbf24;">${totalTax} SAR</td>
               <td style="text-align: left; font-weight: 800; color: #4ade80;">${totalNet} SAR</td>
               <td colspan="3" style="text-align: center; color: #94a3b8; font-weight: 500;">— نهاية سجلات الفترة —</td>
